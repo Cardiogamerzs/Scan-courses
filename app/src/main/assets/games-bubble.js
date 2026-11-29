@@ -1,11 +1,11 @@
-// Pause WC : tir de bulles en plein écran. Sovée tient le lance-pierre : tire l'élastique vers le bas pour viser, lâche pour tirer.
+// Pause WC : Fruit'zip (tir de bulles) en plein écran. Sovée tient le lance-pierre : tire l'élastique vers le bas pour viser, lâche pour tirer.
 // Chaque niveau a un quota de bulles : de nouvelles rangées arrivent jusqu'au quota, et on gagne quand tout est éclaté.
 // Après une victoire, Sovée avance sur le chemin des niveaux (carte façon potager).
 (function () {
 "use strict";
 const SG = window.SoveeGames;
 SG.text({
-  bb_title: "Tir de bulles", bb_sub: "Sovée tire à l'élastique", bb_help: "Tire l'élastique vers le bas pour viser, puis lâche ! Le bouton ⇄ échange la boule.",
+  bb_title: "Fruit'zip", bb_sub: "Sovée tire les fruits à l'élastique", bb_help: "Tire l'élastique vers le bas pour viser, puis lâche ! Le bouton ⇄ échange la boule.",
   bb_lose: n => "Les bulles sont arrivées en bas… " + n + " points", bb_say: ["Joli tir !", "Splash 💦", "Combo !", "En plein dans le mille 🎯", "Waouh !"],
   bb_drop: "Une rangée arrive !", bb_combo: "COMBO", bb_super: "SUPER !", bb_mega: "MÉGA COMBO !", bb_lost: "Combo perdu…",
   bb_lvWin: (n, s) => "Niveau " + n + " réussi ! " + s + " points 🎉", bb_retry: "Réessayer", bb_all: "Les 100 niveaux sont réussis, champion ! 🏆",
@@ -13,7 +13,7 @@ SG.text({
   bb_map: "Le chemin de Sovée", bb_mapBtn: "Carte des niveaux", bb_play: n => "▶ Jouer le niveau " + n, bb_last: "Dernière rangée !", bb_clear: "Plus de nouvelles bulles : vide l'écran !",
   bb_lv: "Niv."
 }, {
-  bb_title: "Bubble shot", bb_sub: "Sovée shoots with a slingshot", bb_help: "Pull the band down to aim, then let go! The ⇄ button swaps the ball.",
+  bb_title: "Fruit'zip", bb_sub: "Sovée slings fruit bubbles", bb_help: "Pull the band down to aim, then let go! The ⇄ button swaps the ball.",
   bb_lose: n => "The bubbles reached the bottom… " + n + " points", bb_say: ["Nice shot!", "Splash 💦", "Combo!", "Bullseye 🎯", "Wow!"],
   bb_drop: "A row is coming!", bb_combo: "COMBO", bb_super: "SUPER!", bb_mega: "MEGA COMBO!", bb_lost: "Combo lost…",
   bb_lvWin: (n, s) => "Level " + n + " cleared! " + s + " points 🎉", bb_retry: "Try again", bb_all: "All 100 levels done, champion! 🏆",
