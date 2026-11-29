@@ -983,6 +983,7 @@ ctx.foodOptions = box => {
 };
 /* Bouton « Scanner » flottant, en bas à gauche, sur toutes les pages */
 ctx.scanFab = view => {
+  if (view === "games") return; // Pause WC : pas de bouton Scanner par-dessus les jeux
   if (view === "food" && (tab === "scan" || !F.setup)) return;
   const wrapEl = document.getElementById("fabwrap");
   const up = (document.querySelector(".tabbar") ? 1 : 0) + (wrapEl.querySelector(".fab") ? 2 : 0);
