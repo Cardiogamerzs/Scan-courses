@@ -8,9 +8,9 @@ SG.text({
   ht_help: "Trouve le mot mystère ! Propose des mots : plus tu t'approches, plus j'ai chaud 🥵 Quand tu le trouves, je bois ma bouteille d'eau 💧",
   ht_tiers: ["Glacial", "Froid", "Tiède", "Chaud", "100 %"], ht_icons: ["🥶", "❄️", "🌡️", "🔥", "🎯"],
   ht_say: [["Brrr, je gèle 🥶", "Aucun rapport, je grelotte…", "Glacial ! Mets-moi une écharpe 🧣"], ["Il fait frais par ici ❄️", "C'est encore loin…", "Un peu froid tout ça"], ["Ça se réchauffe 🌡️", "Tu te rapproches !", "Tiède, continue !"], ["Je transpire ! 🔥", "Très chaud, tu y es presque 🥵", "Brûlant !"]],
-  ht_unknown: "Je ne connais pas ce mot 🤔 Essaie un mot plus courant.", ht_dup: "Tu l'as déjà proposé 😉", ht_win: (w, n) => "Bravo ! Le mot était « " + w + " », trouvé en " + n + " essais 💧",
+  ht_unknown: "Ce mot n'est pas dans mon dictionnaire 🤔 Vérifie l'orthographe.", ht_dup: "Tu l'as déjà proposé 😉", ht_win: (w, n) => "Bravo ! Le mot était « " + w + " », trouvé en " + n + " essais 💧",
   ht_hint: "Indice", ht_hintSay: x => "Ça a un rapport avec : « " + x + " » 💡", ht_noHint: "Plus d'indice pour ce mot !", ht_give: "Abandonner", ht_gave: w => "Le mot était « " + w + " ». On passe au suivant ?",
-  ht_tries: n => n + (n > 1 ? " essais" : " essai"), ht_best: "Meilleur", ht_map: "Le chemin de la soif", ht_mapBtn: "Carte des niveaux", ht_fr: ""
+  ht_tries: n => n + (n > 1 ? " essais" : " essai"), ht_best: "Meilleur", ht_map: "Le chemin de la soif", ht_mapBtn: "Carte des niveaux", ht_fr: "", ht_loading: "Sovée ouvre son dictionnaire…", ht_fail: "Le dictionnaire n'a pas pu s'ouvrir 😕"
 }, {
   ht_title: "Chaud'mot", ht_sub: "The closer you get, the hotter Sovée feels", ht_ph: "Type a French word…", ht_go: "Guess",
   ht_help: "Find the mystery word (in French)! The closer you get, the hotter I feel 🥵 When you find it, I drink my water bottle 💧",
@@ -18,16 +18,16 @@ SG.text({
   ht_say: [["Brrr, I'm freezing 🥶", "Nothing to do with it…", "Freezing! Get me a scarf 🧣"], ["Chilly around here ❄️", "Still far away…", "A bit cold"], ["Warming up 🌡️", "Getting closer!", "Warm, keep going!"], ["I'm sweating! 🔥", "Very hot, almost there 🥵", "Burning!"]],
   ht_unknown: "I don't know that word 🤔 Try a more common one.", ht_dup: "Already tried 😉", ht_win: (w, n) => "Well done! The word was “" + w + "”, found in " + n + " tries 💧",
   ht_hint: "Hint", ht_hintSay: x => "It's related to: “" + x + "” 💡", ht_noHint: "No more hints for this word!", ht_give: "Give up", ht_gave: w => "The word was “" + w + "”. Next one?",
-  ht_tries: n => n + (n > 1 ? " tries" : " try"), ht_best: "Best", ht_map: "The thirsty path", ht_mapBtn: "Level map", ht_fr: "Words are in French for now."
+  ht_tries: n => n + (n > 1 ? " tries" : " try"), ht_best: "Best", ht_map: "The thirsty path", ht_mapBtn: "Level map", ht_fr: "Words are in French for now.", ht_loading: "Sovée is opening his dictionary…", ht_fail: "The dictionary couldn't be opened 😕"
 });
 const H = () => window.SoveeHeat;
-const LIST = () => window.SoveeHeatMystery || [];
-const maxL = () => LIST().length;
+const LIST = () => H() ? H().mystery() : [];
+const maxL = () => LIST().length || 200;
 const unlocked = () => Math.min(maxL(), SG.get("heat:lvl", 1));
 const deg = s => s >= 100 ? 100 : Math.round(-30 + s * 1.25);
 let g = null;
 const save = () => SG.set("heat:game", g);
-const fresh = n => { g = { lvl: n, guesses: [], hints: 0, won: false, gave: false }; save(); };
+const fresh = n => { g = { v: 2, lvl: n, guesses: [], hints: 0, won: false, gave: false }; save(); };
 
 // Sovée selon la température : bleu et gelé, frileux, normal, rouge et en sueur, ou en train de boire
 function heatSovee(art, tr, size) {
@@ -45,9 +45,15 @@ SG.add({
   info: () => SG.t("gm_level", unlocked()),
   render(S, G) {
     const { h, t, art, sfx } = G;
-    if (!H()) { S.main.append(h("p", { className: "notice", textContent: "…" })); return; }
+    if (!H()) return;
+    // Le dictionnaire se charge une fois (quelques dixièmes de seconde)
+    if (!H().ready()) {
+      S.main.append(h("div", { className: "htload" }, h("span", { innerHTML: art.hero({ size: 80, mood: "wink", arms: "wave" }) }), h("p", { textContent: t("ht_loading") })));
+      H().load().then(() => G.rerender(), e => { console.error(e); S.main.textContent = t("ht_fail"); });
+      return;
+    }
     if (!g) g = SG.get("heat:game", null);
-    if (!g || !g.lvl || g.lvl > maxL()) fresh(unlocked());
+    if (!g || g.v !== 2 || !g.lvl || g.lvl > maxL()) fresh(unlocked());
     const mystery = () => LIST()[g.lvl - 1];
     const talk = S.talk;
     // En-tête : Sovée qui a chaud (ou froid), le niveau et le meilleur essai
@@ -115,7 +121,7 @@ SG.add({
     }
     const hint = G.btn("💡 " + t("ht_hint"), () => {
       if (g.won) return;
-      const cl = H().clues(mystery()).map(H().pretty);
+      const cl = H().clues(mystery());
       if (g.hints >= Math.min(3, cl.length)) { talk.say(t("ht_noHint"), "wow", "down"); return; }
       const x = cl[g.hints]; g.hints++; save(); sfx("good");
       talk.say(t("ht_hintSay", x), "wink", "thumb");
