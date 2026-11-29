@@ -11,10 +11,10 @@ let uid = 0;
 const HEART = "M60 104C30 86 6 66 6 38C6 20 20 6 37 6C47 6 55 11 60 19C65 11 73 6 83 6C100 6 114 20 114 38C114 66 90 86 60 104Z";
 const HT = "translate(22 38) scale(1.3)"; // le cœur occupe x 30→170, y 46→173
 const OUT = "#2b1418";
-const BODY = {
-  red: ["#ff5a5f", "#e0262f", "#a3161c"], pink: ["#ff9ec4", "#f0609b", "#b02a66"], violet: ["#b197fc", "#7950f2", "#4c2a9e"],
-  blue: ["#74c0fc", "#2f7fe0", "#1a4f9a"], green: ["#8ce99a", "#2fb344", "#1b6e2a"], gold: ["#ffe066", "#f2b705", "#a87800"],
-  black: ["#6b6f7d", "#2f3140", "#15161d"], rainbow: ["#ff6b6b", "#f06595", "#7048e8"]
+const BODY = { // [clair, moyen, ombre, contour]
+  red: ["#ff4d4f", "#e8232b", "#b5141b", "#6e0c10"], pink: ["#ff9ec4", "#f0609b", "#b02a66", "#6b1239"], violet: ["#b197fc", "#7950f2", "#4c2a9e", "#2b1566"],
+  blue: ["#74c0fc", "#2f7fe0", "#1a4f9a", "#0f2f5e"], green: ["#8ce99a", "#2fb344", "#1b6e2a", "#0f4019"], gold: ["#ffe066", "#f2b705", "#a87800", "#5e4300"],
+  black: ["#6b6f7d", "#2f3140", "#15161d", "#050508"], rainbow: ["#ff6b6b", "#f06595", "#7048e8", "#3b1f7a"]
 };
 const f1 = n => Math.round(n * 10) / 10;
 const P = (d, fill, sw, extra) => '<path d="' + d + '" fill="' + (fill || "none") + '"' + (sw ? ' stroke="' + OUT + '" stroke-width="' + sw + '" stroke-linejoin="round" stroke-linecap="round"' : "") + (extra || "") + "/>";
@@ -24,36 +24,80 @@ const R = (x, y, w, hh, fill, sw, rx) => '<rect x="' + x + '" y="' + y + '" widt
 const TX = (x, y, s, txt, fill, w) => '<text x="' + x + '" y="' + y + '" font-size="' + s + '" font-weight="' + (w || 800) + '" text-anchor="middle" fill="' + fill + '" font-family="sans-serif">' + txt + "</text>";
 const EMO = (x, y, s, e) => '<text x="' + x + '" y="' + y + '" font-size="' + s + '" text-anchor="middle" dominant-baseline="central">' + e + "</text>";
 
-/* ---------------- Membres ---------------- */
 /* ---------------- Poses ----------------
-   Chaque membre = courbe quadratique [départ, coude/genou, main/pied]. Les manches, pantalons,
-   chaussures et objets tenus suivent ces courbes : tous les vêtements s'adaptent à chaque pose.
-   hl / hr : forme des mains (fist, thumb, open, hold). front : bras dessinés devant le cœur. */
+   Le corps (cœur + visage + chapeau + lunettes…) est dessiné dans le « repère du cœur », puis penché de `lean` degrés.
+   Bras et jambes partent d'ancrages du cœur (épaules, hanches) qui suivent ce penché, puis suivent une courbe
+   [ancrage → contrôle e/k → poignet w / cheville f]. Manches, pantalons, chaussures, gants et objets tenus
+   suivent ces courbes : tous les vêtements s'adaptent à chaque pose.
+   g : gant (hold = tient l'objet, thumb, fist, open, point, peace) ; a : rotation du gant ; front : bras devant le cœur.
+   Pieds : s = rotation de la chaussure, m = 1 pour tourner la pointe vers la droite (pied gauche).
+   fx : effet autour (lines, sparkle, disco, jump, shine, hero, speed) ; dy : décalage vertical (saut). */
+const PIV = [100, 110];
+const ANCH = { sL: [56, 128], sR: [144, 128], hL: [90, 156], hR: [112, 156] };
 const POSES = {
-  thumb: { armL: [[40, 128], [14, 136], [22, 154]], armR: [[160, 124], [192, 138], [186, 106]], legL: [[88, 160], [84, 194], [80, 223]], legR: [[112, 160], [116, 194], [120, 223]], hl: "hold", hr: "thumb", tilt: -2 },
-  wave: { armL: [[40, 128], [20, 150], [22, 164]], armR: [[160, 124], [190, 114], [182, 70]], legL: [[88, 160], [86, 196], [86, 223]], legR: [[112, 160], [114, 196], [114, 223]], hl: "hold", hr: "open", tilt: 3 },
-  victory: { armL: [[42, 122], [16, 100], [20, 62]], armR: [[158, 122], [184, 100], [180, 62]], legL: [[88, 160], [80, 194], [74, 223]], legR: [[112, 160], [120, 194], [126, 223]], hl: "hold", hr: "fist", tilt: 0 },
-  muscle: { armL: [[40, 126], [0, 134], [18, 96]], armR: [[160, 126], [200, 134], [182, 96]], legL: [[88, 160], [82, 194], [78, 223]], legR: [[112, 160], [118, 194], [122, 223]], hl: "hold", hr: "fist", tilt: 0, bulge: true },
-  run: { armL: [[40, 126], [16, 112], [34, 100]], armR: [[160, 128], [184, 154], [194, 138]], legL: [[88, 160], [64, 180], [66, 214]], legR: [[112, 160], [128, 196], [146, 206]], hl: "hold", hr: "fist", tilt: 8 },
-  hero: { armL: [[44, 132], [20, 150], [52, 162]], armR: [[156, 132], [180, 150], [148, 162]], legL: [[88, 160], [78, 194], [72, 224]], legR: [[112, 160], [122, 194], [128, 224]], hl: "fist", hr: "fist", tilt: 0, front: true, noHold: true },
-  love: { armL: [[44, 118], [4, 70], [92, 34]], armR: [[156, 118], [196, 70], [108, 34]], legL: [[88, 160], [86, 196], [86, 223]], legR: [[112, 160], [114, 196], [114, 223]], hl: "fist", hr: "fist", tilt: 0, noHold: true, heart: true }
+  // Pose de base : exactement le dessin d'origine (gourde dans une main, pouce levé, petits traits verts)
+  thumb: { lean: -7, L: { c: [40, 150], w: [25, 152], g: "hold" }, R: { c: [168, 142], w: [176, 128], g: "thumb" }, lL: { k: [84, 172], f: [79, 184] }, lR: { k: [120, 172], f: [121, 184] }, fx: "lines", mood: "happy" },
+  // Le dab : un bras tendu vers le ciel, la tête cachée dans le coude de l'autre
+  dab: { lean: -10, L: { el: [20, 74], w: [100, 50], g: "fist", a: -20, front: true }, R: { e: [172, 96], w: [196, 58], g: "open", a: 50 }, lL: { k: [78, 174], f: [70, 186], s: -6 }, lR: { k: [124, 172], f: [132, 186], s: 6 }, fx: "sparkle", mood: "happy" },
+  // Disco : doigt pointé vers le ciel, main sur la hanche, genou rentré
+  disco: { lean: 8, L: { c: [16, 140], w: [50, 162], g: "fist", a: 200 }, R: { c: [168, 84], w: [182, 36], g: "point", a: -72 }, lL: { k: [82, 172], f: [76, 186], s: -6 }, lR: { k: [128, 170], f: [122, 186], s: 14 }, fx: "disco", mood: "happy" },
+  // Saut de joie : en l'air, gourde levée, genoux repliés
+  jump: { lean: 0, dy: -18, L: { c: [30, 104], w: [22, 72], g: "hold" }, R: { c: [170, 100], w: [178, 62], g: "open", a: 20 }, lL: { k: [70, 172], f: [54, 186], s: 26 }, lR: { k: [130, 172], f: [146, 186], s: -26 }, fx: "jump", mood: "yay" },
+  // Gros biceps
+  flex: { lean: 0, L: { c: [6, 130], w: [26, 92], g: "fist", a: -110 }, R: { c: [194, 130], w: [174, 92], g: "fist", a: -110 }, lL: { k: [76, 174], f: [70, 186], s: -4 }, lR: { k: [126, 174], f: [132, 186], s: 4 }, fx: "shine", mood: "grin", bulge: true },
+  // Peace : V de la victoire près du visage, clin d'œil
+  peace: { lean: 6, L: { c: [38, 154], w: [26, 156], g: "hold" }, R: { c: [190, 136], w: [166, 92], g: "peace", a: -12 }, lL: { k: [86, 172], f: [82, 186] }, lR: { k: [122, 172], f: [128, 186], s: 6 }, fx: "sparkle", mood: "wink" },
+  // Super-héros : poings sur les hanches, torse bombé
+  hero: { lean: 0, L: { c: [10, 132], w: [46, 160], g: "fist", a: 90 }, R: { c: [190, 132], w: [154, 160], g: "fist", a: 90 }, lL: { k: [76, 174], f: [68, 186], s: -4 }, lR: { k: [126, 174], f: [134, 186], s: 4 }, fx: "hero", mood: "proud" },
+  // Sprint : penché en avant, un genou levé
+  run: { lean: 12, dy: -4, L: { c: [28, 150], w: [20, 166], g: "hold" }, R: { c: [190, 132], w: [186, 104], g: "fist", a: -60 }, lL: { k: [74, 186], f: [52, 184], s: 34, m: 1 }, lR: { k: [148, 154], f: [146, 178], s: -8 }, fx: "speed", mood: "happy" }
 };
+const rotP = (p, a) => { const r = a * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), dx = p[0] - PIV[0], dy = p[1] - PIV[1]; return [PIV[0] + dx * c - dy * s, PIV[1] + dx * s + dy * c]; };
 const qpt = (c, t) => { const [a, b, e] = c, u = 1 - t; return [u * u * a[0] + 2 * u * t * b[0] + t * t * e[0], u * u * a[1] + 2 * u * t * b[1] + t * t * e[1]]; };
-const qd = c => "M" + c[0].map(f1).join(" ") + "Q" + c[1].map(f1).join(" ") + " " + c[2].map(f1).join(" ");
+const qd = c => c.el ? "M" + c[0].map(f1).join(" ") + "L" + c.el.map(f1).join(" ") + " " + c[2].map(f1).join(" ") : "M" + c[0].map(f1).join(" ") + "Q" + c[1].map(f1).join(" ") + " " + c[2].map(f1).join(" ");
+const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 // Début de la courbe jusqu'à t (pour une manche courte ou un short)
-const qpart = (c, t) => { const [a, b] = c, m = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; return [a, m, qpt(c, t)]; };
-function hand(x, y, kind, side) {
-  let g = "";
-  if (kind === "thumb") g += P("M" + f1(x - 4) + " " + f1(y - 5) + " Q" + f1(x - 7) + " " + f1(y - 21) + " " + f1(x) + " " + f1(y - 24) + " Q" + f1(x + 6) + " " + f1(y - 23) + " " + f1(x + 4) + " " + f1(y - 5), "#fff", 2.4);
-  if (kind === "open") g += [-9, -3, 3, 9].map(d => E(f1(x + d * 0.9), f1(y - 9 + Math.abs(d) * 0.35), 2.8, 5.5, "#fff", 2)).join("");
-  g += C(f1(x), f1(y), 8.5, "#fff", 2.5);
-  if (kind === "thumb" || kind === "fist") g += P("M" + f1(x - 4) + " " + f1(y - 1) + " h8 M" + f1(x - 4) + " " + f1(y + 3) + " h8", "none", 0, ' stroke="' + OUT + '" stroke-width="1.3"');
-  return g;
+const qpart = (c, t) => { if (c.el) { const r = t <= 0.5 ? [c[0], lerp(c[0], c.el, 0.5), lerp(c[0], c.el, t * 2)] : [c[0], c.el, lerp(c.el, c[2], t * 2 - 1)]; if (t > 0.5) r.el = c.el; return r; } const [a, b] = c, m = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; return [a, m, qpt(c, t)]; };
+// Courbes des 4 membres pour une pose
+function limbs(pose) {
+  const L = pose.lean || 0;
+  // c / k : point de contrôle de la courbe ; e / j : coude / genou par lequel le membre passe
+  // el : coude bien plié (deux segments droits)
+  const mk = (a, m, w) => { const s = rotP(a, L), t = m.e || m.j; if (m.el) { const r = [s, m.el, w]; r.el = m.el; return r; } return [s, t ? [2 * t[0] - (s[0] + w[0]) / 2, 2 * t[1] - (s[1] + w[1]) / 2] : (m.c || m.k), w]; };
+  return { armL: mk(ANCH.sL, pose.L, pose.L.w), armR: mk(ANCH.sR, pose.R, pose.R.w), legL: mk(ANCH.hL, pose.lL, pose.lL.f), legR: mk(ANCH.hR, pose.lR, pose.lR.f) };
 }
-function limb(d, dark) { return P(d, "none", 0, ' stroke="' + OUT + '" stroke-width="9" stroke-linecap="round"') + P(d, "none", 0, ' stroke="' + dark + '" stroke-width="5" stroke-linecap="round"'); }
+/* Gants de dessin animé (main droite, centrés en 0,0 ; la main gauche est le miroir) */
+const GW = ' fill="#fff" stroke="' + OUT + '" stroke-width="2.4" stroke-linejoin="round"';
+const GL = (d, w) => '<path d="' + d + '" fill="none" stroke="' + OUT + '" stroke-width="' + (w || 1.8) + '" stroke-linecap="round"/>';
+const GLOVES = {
+  fist: '<path d="M-11 -6 Q-12 10 -3 13 Q8 15 12 8 Q15 0 11 -8 Q2 -14 -11 -6 Z"' + GW + '/>' + GL("M5 -6 Q10 -5 11 -2 M6 0 Q11 1 12 4 M5 6 Q9 7 10 9") + GL("M-8 -6 Q0 -9 5 -4"),
+  thumb: '<path d="M-7 -8 Q-11 -27 -2 -28 Q6 -28 4 -9 Z"' + GW + '/><path d="M-12 -6 Q-13 12 -2 14 Q6 15 9 10 L9 -8 Q0 -12 -12 -6 Z"' + GW + '/>' +
+    '<ellipse cx="9" cy="-5" rx="6" ry="4.3"' + GW + '/><ellipse cx="10" cy="2" rx="6" ry="4.3"' + GW + '/><ellipse cx="9" cy="9" rx="5.5" ry="4"' + GW + '/>' + GL("M-6 -9 Q-1 -11 3 -9", 1.6),
+  open: [-38, -13, 12, 37].map(a => '<ellipse cx="0" cy="-12" rx="3.8" ry="8" transform="rotate(' + a + ')"' + GW + '/>').join("") + '<ellipse cx="-11" cy="1" rx="3.8" ry="7.5" transform="rotate(-62 -11 1)"' + GW + '/><circle cx="0" cy="1" r="9.5"' + GW + '/>' + GL("M-4 -3 Q0 -1 4 -3", 1.4),
+  point: '<path d="M2 -9 L24 -8 Q28 -5 24 -2 L4 -1 Z"' + GW + '/><path d="M-11 -6 Q-12 10 -3 13 Q8 15 12 8 Q14 2 11 -2 L2 -3 Q2 -9 -2 -10 Q-8 -9 -11 -6 Z"' + GW + '/>' + GL("M5 3 Q10 4 11 6 M4 8 Q8 9 9 11") + GL("M-7 -7 Q-1 -12 6 -10", 1.6),
+  peace: '<ellipse cx="-4" cy="-16" rx="3.8" ry="9" transform="rotate(-14 -4 -16)"' + GW + '/><ellipse cx="5" cy="-16" rx="3.8" ry="9" transform="rotate(14 5 -16)"' + GW + '/>' +
+    '<path d="M-11 -6 Q-12 10 -3 13 Q8 15 12 8 Q15 0 11 -8 Q2 -12 -11 -6 Z"' + GW + '/>' + GL("M5 0 Q10 1 11 4 M5 6 Q9 7 10 9") + GL("M-9 -2 Q-2 -6 4 -2", 1.6),
+  hold: '<ellipse cx="-8" cy="-6" rx="5" ry="7" transform="rotate(-30 -8 -6)"' + GW + '/>' + [[-6, 8.5], [0, 9], [6, 8.5], [11.5, 7]].map(([y, rx]) => '<ellipse cx="3" cy="' + y + '" rx="' + rx + '" ry="4.4"' + GW + '/>').join("")
+};
+const GS = 1.22;
+function glove(w, kind, a, left) {
+  return '<g transform="translate(' + f1(w[0]) + " " + f1(w[1]) + ")" + (left ? " scale(-1 1)" : "") + (a ? " rotate(" + a + ")" : "") + " scale(" + GS + ')">' + (GLOVES[kind] || GLOVES.fist) + "</g>";
+}
+function limb(d, fill, line, w) { return P(d, "none", 0, ' stroke="' + line + '" stroke-width="' + (w + 4) + '" stroke-linecap="round" stroke-linejoin="round"') + P(d, "none", 0, ' stroke="' + fill + '" stroke-width="' + w + '" stroke-linecap="round" stroke-linejoin="round"'); }
+// Effets autour de Sovée
+const FX = {
+  lines: '<path d="M180 83 L184 93 M187 98 L196 91 M189 104 L198 103" fill="none" stroke="#5fae2e" stroke-width="4.2" stroke-linecap="round"/>',
+  sparkle: [[176, 36, 7, "#ffd43b"], [24, 52, 5, "#74c0fc"], [186, 150, 4.5, "#ff8fa0"]].map(([x, y, r, c]) => star(x, y, r, c)).join(""),
+  disco: star(150, 26, 6, "#ffd43b") + star(30, 70, 5, "#da77f2") + star(186, 120, 4, "#4dabf7") + '<text x="24" y="118" font-size="16" fill="#7048e8" font-family="sans-serif">♪</text><text x="170" y="74" font-size="14" fill="#f06595" font-family="sans-serif">♫</text>',
+  jump: '<path d="M70 206 Q64 212 56 212 M100 204 V214 M130 206 Q136 212 144 212" fill="none" stroke="#adb5bd" stroke-width="3" stroke-linecap="round"/>',
+  shine: star(10, 76, 5, "#ffd43b") + star(190, 76, 5, "#ffd43b") + '<path d="M2 96 L-4 92 M198 96 L204 92 M6 108 L-2 108 M194 108 L202 108" stroke="#fab005" stroke-width="2.5" stroke-linecap="round"/>',
+  hero: '<g opacity=".5" stroke="#ffd43b" stroke-width="4" stroke-linecap="round">' + [-60, -35, -10, 15, 40, 65, 115, 140, 165, 190, 215, 240].map(a => { const r = a * Math.PI / 180; return '<path d="M' + f1(100 + Math.cos(r) * 96) + " " + f1(112 + Math.sin(r) * 96) + " L" + f1(100 + Math.cos(r) * 108) + " " + f1(112 + Math.sin(r) * 108) + '"/>'; }).join("") + "</g>",
+  speed: '<path d="M2 80 H26 M8 96 H30 M0 112 H20" fill="none" stroke="#adb5bd" stroke-width="3.5" stroke-linecap="round"/>'
+};
+function star(x, y, r, c) { let d = ""; for (let i = 0; i < 8; i++) { const a = -Math.PI / 2 + i * Math.PI / 4, rr = i % 2 ? r * 0.38 : r; d += (i ? "L" : "M") + f1(x + rr * Math.cos(a)) + " " + f1(y + rr * Math.sin(a)); } return '<path d="' + d + 'Z" fill="' + c + '"/>'; }
 
 /* ---------------- Chapeaux (repère 100 × 40, posé sur le haut du cœur) ---------------- */
-const HAT_T = "translate(30 12) scale(1.4)";
+const HAT_T = "translate(33 12) scale(1.4)";
 const HATS = {
   straw: '<ellipse cx="50" cy="30" rx="46" ry="9" fill="#f2cf63" stroke="#2b1418" stroke-width="2"/><path d="M26 30 Q27 4 50 4 Q73 4 74 30 Z" fill="#f7dc8a" stroke="#2b1418" stroke-width="2"/><path d="M27 23 Q50 29 73 23 L74 30 Q50 36 26 30 Z" fill="#d62828"/>',
   santa: '<path d="M22 30 Q40 -6 72 2 Q90 8 92 26 L82 24 Q76 12 62 12 Q44 14 36 32 Z" fill="#d62828" stroke="#2b1418" stroke-width="2"/><circle cx="90" cy="28" r="7" fill="#fff" stroke="#2b1418" stroke-width="2"/><rect x="14" y="26" width="72" height="12" rx="6" fill="#fff" stroke="#2b1418" stroke-width="2"/>',
@@ -68,7 +112,7 @@ const HATS = {
   pirate: '<path d="M6 30 Q14 8 30 18 Q50 -6 70 18 Q86 8 94 30 Q50 42 6 30 Z" fill="#212529" stroke="#2b1418" stroke-width="2"/><path d="M10 29 Q50 39 90 29" fill="none" stroke="#fcc419" stroke-width="2.5"/><circle cx="50" cy="20" r="6" fill="#fff"/><circle cx="48" cy="19" r="1.4" fill="#212529"/><circle cx="52" cy="19" r="1.4" fill="#212529"/><path d="M43 28 L57 24 M43 24 L57 28" stroke="#fff" stroke-width="2"/>',
   viking: '<path d="M22 34 Q22 4 50 4 Q78 4 78 34 Z" fill="#adb5bd" stroke="#2b1418" stroke-width="2"/><path d="M22 22 Q8 18 4 0 Q16 8 26 14 Z M78 22 Q92 18 96 0 Q84 8 74 14 Z" fill="#fff3bf" stroke="#2b1418" stroke-width="2"/><rect x="20" y="28" width="60" height="8" rx="2" fill="#868e96" stroke="#2b1418" stroke-width="2"/><path d="M50 4 V28" stroke="#868e96" stroke-width="4"/>',
   grad: '<path d="M50 6 L96 16 L50 26 L4 16 Z" fill="#212529" stroke="#2b1418" stroke-width="2"/><path d="M26 21 V34 Q50 40 74 34 V21 L50 26 Z" fill="#343a40" stroke="#2b1418" stroke-width="2"/><path d="M50 16 L84 22 V34" fill="none" stroke="#fcc419" stroke-width="2"/><circle cx="84" cy="35" r="3" fill="#fcc419"/>',
-  headband: '<path d="M14 30 Q50 18 86 30 L86 40 Q50 28 14 40 Z" fill="#fff" stroke="#2b1418" stroke-width="2"/><path d="M14 34 Q50 22 86 34" fill="none" stroke="#7cc242" stroke-width="3.5"/>',
+  headband: { raw: '<path d="M24 86 Q100 70 177 80 Q180 89 177 98 Q100 88 25 104 Q21 95 24 86 Z" fill="#f8f6f0" stroke="#2f4f1c" stroke-width="2.6" stroke-linejoin="round"/><path d="M25 95 Q100 79 177 89" fill="none" stroke="#7cc242" stroke-width="4.5"/><path d="M26 89.5 Q100 74 177 84 M26 100 Q100 84 177 94" fill="none" stroke="#a9d77e" stroke-width="1.2" opacity=".8"/>' },
   bow: '<path d="M50 14 L22 0 Q12 14 22 28 Z M50 14 L78 0 Q88 14 78 28 Z" fill="#f06595" stroke="#2b1418" stroke-width="2"/><circle cx="50" cy="14" r="7" fill="#d6336c" stroke="#2b1418" stroke-width="2"/>',
   flowers: '<path d="M14 32 Q50 20 86 32" fill="none" stroke="#2f9e44" stroke-width="4"/>' + [[18, 30, "#ff8787"], [34, 25, "#ffd43b"], [50, 23, "#f783ac"], [66, 25, "#74c0fc"], [82, 30, "#ffa94d"]].map(([x, y, c]) => '<circle cx="' + x + '" cy="' + y + '" r="7" fill="' + c + '" stroke="#2b1418" stroke-width="1.5"/><circle cx="' + x + '" cy="' + y + '" r="2.5" fill="#fff3bf"/>').join(""),
   propeller: '<path d="M22 34 Q22 6 50 6 Q78 6 78 34 Z" fill="#fab005" stroke="#2b1418" stroke-width="2"/><path d="M36 9 Q50 30 64 9" fill="none" stroke="#e03131" stroke-width="5"/><path d="M50 6 V-4" stroke="#2b1418" stroke-width="3"/><path d="M50 -4 Q30 -12 22 -4 Q36 -2 50 -4 Q70 -12 78 -4 Q64 -2 50 -4 Z" fill="#4dabf7" stroke="#2b1418" stroke-width="1.5"/>',
@@ -83,7 +127,7 @@ function lens(shape, fill, frame, w) {
   const fw = w || 3;
   if (shape === "round") return [79, 121].map(x => C(x, 103, 13, fill, 0).replace("/>", ' stroke="' + frame + '" stroke-width="' + fw + '"/>')).join("") + P("M92 102 Q100 97 108 102", "none", 0, ' stroke="' + frame + '" stroke-width="' + fw + '"');
   if (shape === "rect") return [66, 108].map(x => R(x, 92, 26, 21, fill, 0, 5).replace("/>", ' stroke="' + frame + '" stroke-width="' + fw + '"/>')).join("") + P("M92 101 H108", "none", 0, ' stroke="' + frame + '" stroke-width="' + fw + '"');
-  if (shape === "sun") return P("M60 94 Q80 90 96 94 Q96 116 80 116 Q62 116 60 94 Z M104 94 Q120 90 140 94 Q138 116 120 116 Q104 116 104 94 Z", fill, 0, ' stroke="' + frame + '" stroke-width="' + fw + '"') + P("M96 96 Q100 93 104 96 M60 94 L48 90 M140 94 L152 90", "none", 0, ' stroke="' + frame + '" stroke-width="' + fw + '"') + P("M66 98 L74 98 M110 98 L118 98", "none", 0, ' stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".7"');
+  if (shape === "sun") return P("M60 94 Q80 90 96 94 Q96 116 80 116 Q62 116 60 94 Z M104 94 Q120 90 140 94 Q138 116 120 116 Q104 116 104 94 Z", fill, 0, ' stroke="' + frame + '" stroke-width="' + fw + '"') + P("M96 96 Q100 93 104 96 M60 94 L48 90 M140 94 L152 90", "none", 0, ' stroke="' + frame + '" stroke-width="' + fw + '"') + P("M68 111 L77 96 M75 112 L83 99 M112 111 L121 96 M119 112 L127 99", "none", 0, ' stroke="#9aa0ad" stroke-width="2.6" stroke-linecap="round" opacity=".75"');
   if (shape === "heart") return [79, 121].map(x => '<path transform="translate(' + (x - 15) + ' 89) scale(.25)" d="' + HEART + '" fill="' + fill + '" stroke="' + frame + '" stroke-width="12"/>').join("") + P("M93 99 Q100 95 107 99", "none", 0, ' stroke="' + frame + '" stroke-width="' + fw + '"');
   if (shape === "star") { const st = (x) => { let d = ""; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 7 : 16; d += (i ? "L" : "M") + f1(x + r * Math.cos(a)) + " " + f1(103 + r * Math.sin(a)); } return d + "Z"; }; return P(st(79) + st(121), fill, 0, ' stroke="' + frame + '" stroke-width="' + fw + '"') + P("M95 101 H105", "none", 0, ' stroke="' + frame + '" stroke-width="' + fw + '"'); }
   return "";
@@ -91,6 +135,7 @@ function lens(shape, fill, frame, w) {
 const GLASSES = {
   round: () => lens("round", "rgba(255,255,255,.15)", "#2b1418"),
   sun: () => lens("sun", "#1b1d26", "#1b1d26"),
+  sunup: () => '<g transform="translate(101 77) rotate(1) scale(1.12) translate(-100 -104)">' + lens("sun", "#1b1d26", "#1b1d26", 3.4) + "</g>",
   heart: () => lens("heart", "rgba(255,80,140,.55)", "#c2255c"),
   nerd: () => lens("rect", "rgba(255,255,255,.15)", "#1b1d26", 5),
   star: () => lens("star", "rgba(255,212,59,.6)", "#e67700"),
@@ -119,12 +164,12 @@ const MOUS = {
 // Zone du torse : tout le cœur sous y = 136. Les manches couvrent le haut des bras.
 // Les manches suivent les bras de la pose (len : 0.45 = manche courte, 1 = manche longue)
 function sleeves(col, len, stripe) { return { col, len: Math.min(0.92, (len || 1) * 0.62), stripe }; }
-function drawSleeves(sl, pose) {
-  return [pose.armL, pose.armR].map(c => { const d = qd(qpart(c, sl.len));
-    return P(d, "none", 0, ' stroke="' + OUT + '" stroke-width="17" stroke-linecap="round"') + P(d, "none", 0, ' stroke="' + sl.col + '" stroke-width="12" stroke-linecap="round"') +
-      (sl.stripe ? P(d, "none", 0, ' stroke="' + sl.stripe + '" stroke-width="12" stroke-dasharray="2.5 4"') : ""); }).join("");
+function drawSleeves(sl, c) {
+  const d = qd(qpart(c, sl.len));
+  return P(d, "none", 0, ' stroke="' + OUT + '" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"') + P(d, "none", 0, ' stroke="' + sl.col + '" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"') +
+    (sl.stripe ? P(d, "none", 0, ' stroke="' + sl.stripe + '" stroke-width="12" stroke-dasharray="2.5 4"') : "");
 }
-const TORSO_Y = 139;
+const TORSO_Y = 142;
 // Chaque haut : { body: dessin dans le torse (découpé au cœur), sl: manches, back: derrière le corps, over: par-dessus tout }
 function tee(col, deco) { return { body: R(0, TORSO_Y, 200, 60, col) + P("M84 " + TORSO_Y + " Q100 148 116 " + TORSO_Y, "none", 0, ' stroke="' + OUT + '" stroke-width="2.5"') + (deco || ""), sl: sleeves(col, 0.75), line: true }; }
 const TOPS = {
@@ -153,11 +198,12 @@ const TOPS = {
 
 /* ---------------- Pantalons (sur les jambes, sous le cœur) ---------------- */
 // Les jambes du pantalon suivent celles de la pose. deco : seam (couture), side (bande), crease (pli), dots (pois), bands (rayures)
-function legs(col, len, deco, sw) { return { col, len: len || 1, deco, sw: sw || 15 }; }
+function legs(col, len, deco, sw) { return { col, len: (len || 1) * 0.92, deco, sw: sw || 15 }; }
 function drawLegs(pt, pose) {
   const parts = [pose.legL, pose.legR].map(c => qpart(c, pt.len)), d = parts.map(qd).join(" ");
-  let g = P(d, "none", 0, ' stroke="' + OUT + '" stroke-width="' + (pt.sw + 5) + '" stroke-linecap="butt"') + P("M80 158 H120 V172 H80 Z", OUT) +
-    P(d, "none", 0, ' stroke="' + pt.col + '" stroke-width="' + pt.sw + '" stroke-linecap="butt"') + P("M82.5 158 H117.5 V172 H82.5 Z", pt.col);
+  const a = pose.legL[0], b = pose.legR[0], hip = "M" + f1(a[0]) + " " + f1(a[1] - 6) + " L" + f1(b[0]) + " " + f1(b[1] - 6);
+  let g = P(d, "none", 0, ' stroke="' + OUT + '" stroke-width="' + (pt.sw + 5) + '" stroke-linecap="butt"') + P(hip, "none", 0, ' stroke="' + OUT + '" stroke-width="' + (pt.sw + 13) + '" stroke-linecap="round"') +
+    P(d, "none", 0, ' stroke="' + pt.col + '" stroke-width="' + pt.sw + '" stroke-linecap="butt"') + P(hip, "none", 0, ' stroke="' + pt.col + '" stroke-width="' + (pt.sw + 8) + '" stroke-linecap="round"');
   const dd = parts.map(c => qd(qpart([qpt(c, 0.22), c[1], c[2]], 0.95))).join(" ");
   if (pt.deco === "seam") g += P(dd, "none", 0, ' stroke="#91a7ff" stroke-width="1.2" stroke-dasharray="3 2"');
   if (pt.deco === "side") g += P(dd, "none", 0, ' stroke="#fff" stroke-width="2.2"');
@@ -182,31 +228,38 @@ const PANTS = {
   tutu: P("M70 162 Q60 180 64 182 Q76 186 82 178 Q88 188 100 184 Q112 188 118 178 Q124 186 136 182 Q140 180 130 162 Z", "#fcc2d7", 2.5) + P("M74 170 Q100 176 126 170", "none", 0, ' stroke="#f783ac" stroke-width="2"')
 };
 
-/* ---------------- Chaussures (pieds en 86,226 et 114,226) ---------------- */
-function shoes(col, sole, extra) {
-  return [[-1, 86], [1, 114]].map(([s, x]) => {
-    const cx = x + s * 5;
-    return P("M" + (cx - 15) + " 232 Q" + (cx - 15) + " 218 " + (cx - 4) + " 217 Q" + (cx + 8) + " 216 " + (cx + 15) + " 228 L" + (cx + 15) + " 232 Z", col, 2.5) + R(cx - 16, 229, 32, 5, sole || "#e9ecef", 2, 2.5) + (extra ? extra(cx, s) : "");
-  }).join("");
+/* ---------------- Chaussures ----------------
+   Une seule chaussure, pointe vers la droite, cheville en (0,0) ; elle est posée sur chaque pied de la pose
+   (retournée pour le pied gauche, penchée selon la pose). pal = couleurs du corps (pour le pied nu des tongs, escarpins). */
+const SW = ' stroke="' + OUT + '" stroke-width="2.6" stroke-linejoin="round"';
+const UPPER = "M-12 -3 C-15 4 -15 14 -14 21 L28 21 C32 20 32 13 27 10 C22 6 15 5 10 1 C6 -4 -6 -7 -12 -3 Z";
+function sneaker(col, sole, accent, extra) {
+  return '<path d="' + UPPER + '" fill="' + col + '"' + SW + '/>' + (accent || "") +
+    P("M3 2 L9 -1 M6 6 L12 3 M9 10 L15 7", "none", 0, ' stroke="' + OUT + '" stroke-width="2" stroke-linecap="round"') +
+    P("M17 21 C17 14 21 11 26 10", "none", 0, ' stroke="' + OUT + '" stroke-width="1.8"') +
+    '<rect x="-17" y="19" width="50" height="8.5" rx="4.2" fill="' + sole + '"' + SW + '/>' + (extra || "");
 }
+const LEAF = '<path d="M-10 15 Q-7 4 4 5 Q1 16 -10 15 Z" fill="#5fae2e" stroke="#2f4f1c" stroke-width="1.4"/><path d="M-8 13.5 Q-3 9 2 6.5" fill="none" stroke="#fff" stroke-width="1.2"/>';
 const SHOES = {
-  sneakers: shoes("#fff", "#e9ecef", (cx, s) => P("M" + (cx - 2) + " 223 q4 -3 8 0", "none", 0, ' stroke="#7cc242" stroke-width="3"')),
-  red: shoes("#e03131", "#fff", cx => P("M" + (cx - 6) + " 221 l8 0 M" + (cx - 7) + " 225 l9 0", "none", 0, ' stroke="#fff" stroke-width="1.6"')),
-  black: shoes("#25262b", "#1b1d26"),
-  boots: [[-1, 86], [1, 114]].map(([s, x]) => { const cx = x + s * 5; return P("M" + (cx - 10) + " 200 H" + (cx + 6) + " V220 Q" + (cx + 16) + " 222 " + (cx + 16) + " 232 H" + (cx - 14) + " Z", "#8d5524", 2.5) + R(cx - 11, 200, 18, 5, "#6b3e18", 1.5); }).join(""),
-  rain: [[-1, 86], [1, 114]].map(([s, x]) => { const cx = x + s * 5; return P("M" + (cx - 10) + " 198 H" + (cx + 6) + " V220 Q" + (cx + 16) + " 222 " + (cx + 16) + " 232 H" + (cx - 14) + " Z", "#fcc419", 2.5); }).join(""),
-  flip: [[-1, 86], [1, 114]].map(([s, x]) => { const cx = x + s * 5; return E(cx, 230, 16, 5, "#22b8cf", 2.5) + P("M" + (cx - 6) + " 228 L" + cx + " 222 L" + (cx + 6) + " 228", "none", 0, ' stroke="#f76707" stroke-width="2.5"'); }).join(""),
-  cleats: shoes("#212529", "#fcc419", cx => [-10, -3, 4, 11].map(d => R(cx + d - 1.5, 234, 3, 3, "#fcc419")).join("") + P("M" + (cx - 8) + " 222 L" + (cx + 8) + " 226", "none", 0, ' stroke="#fcc419" stroke-width="2.5"')),
-  heels: [[-1, 86], [1, 114]].map(([s, x]) => { const cx = x + s * 4; return P("M" + (cx - 12) + " 226 Q" + (cx - 2) + " 216 " + (cx + 14) + " 230 L" + (cx + 14) + " 233 L" + (cx - 6) + " 233 Z", "#e03131", 2.2) + R(cx - 13, 226, 3.5, 10, "#e03131", 1.5); }).join(""),
-  roller: shoes("#f783ac", "#fff", cx => [-9, 0, 9].map(d => C(cx + d, 239, 3.5, "#7950f2", 1.5)).join("")),
-  bunny: [[-1, 86], [1, 114]].map(([s, x]) => { const cx = x + s * 5; return E(cx, 228, 16, 8, "#fff", 2.5) + P("M" + (cx + 2) + " 222 Q" + (cx + 1) + " 208 " + (cx + 5) + " 208 Q" + (cx + 8) + " 212 " + (cx + 6) + " 222 M" + (cx + 7) + " 222 Q" + (cx + 9) + " 210 " + (cx + 13) + " 211 Q" + (cx + 15) + " 216 " + (cx + 11) + " 224", "#fff", 2) + C(cx + 12, 228, 2, "#f783ac"); }).join(""),
-  gold: shoes("#fcc419", "#fff3bf", cx => P("M" + (cx - 4) + " 222 l2 -4 2 4", "#fff")),
-  astro: shoes("#e9ecef", "#868e96", cx => R(cx - 12, 220, 22, 3, "#4dabf7"))
+  sneakers: () => sneaker("#fbfaf7", "#ecebe6", LEAF),
+  red: () => sneaker("#e03131", "#fff", P("M-8 12 Q4 6 18 12", "none", 0, ' stroke="#fff" stroke-width="3.2" stroke-linecap="round"')),
+  gold: () => sneaker("#fcc419", "#fff3bf", star(-2, 11, 6, "#fff")),
+  cleats: () => sneaker("#212529", "#fcc419", P("M-8 12 L16 8", "none", 0, ' stroke="#fcc419" stroke-width="3" stroke-linecap="round"'), [-12, -2, 8, 18, 27].map(x => R(x, 27, 3.5, 4, "#fcc419", 1.2)).join("")),
+  roller: () => sneaker("#f783ac", "#fff", P("M-6 12 Q4 8 14 12", "none", 0, ' stroke="#fff" stroke-width="2.6"'), R(-14, 27, 44, 3, "#adb5bd", 1.2) + [-8, 7, 22].map(x => C(x, 33, 4.5, "#7950f2", 2)).join("")),
+  astro: () => '<path d="M-15 -6 Q-19 8 -17 23 L31 23 Q36 13 26 8 Q16 4 12 -6 Z" fill="#e9ecef"' + SW + '/>' + R(-16, 4, 30, 5, "#4dabf7", 1.4, 2) + '<rect x="-19" y="21" width="54" height="9" rx="4.5" fill="#868e96"' + SW + '/>',
+  black: () => '<path d="M-12 3 C-14 9 -14 15 -13 18 L28 18 C32 17 31 11 26 9 C20 7 12 6 8 3 C2 0 -8 -1 -12 3 Z" fill="#25262b"' + SW + '/>' + P("M14 9 Q20 10 24 12", "none", 0, ' stroke="#868e96" stroke-width="1.8" stroke-linecap="round"') + '<rect x="-15" y="17" width="46" height="5" rx="2.5" fill="#111"' + SW + '/>',
+  boots: () => '<path d="M-10 -16 L9 -16 L10 6 C18 8 30 10 31 18 L31 21 L-12 21 Z" fill="#8d5524"' + SW + '/>' + R(-11, -16, 21, 5, "#6b3e18", 1.6) + P("M-4 -6 Q0 2 5 -6 M-4 2 Q0 10 5 2", "none", 0, ' stroke="#e8a85c" stroke-width="1.5"') + '<rect x="-14" y="20" width="12" height="8" rx="1.5" fill="#5c3412"' + SW + '/><rect x="-2" y="20" width="35" height="4.5" rx="2" fill="#5c3412"' + SW + '/>',
+  rain: () => '<path d="M-11 -18 L10 -18 L10 6 C18 8 30 10 31 18 L31 21 L-13 21 Z" fill="#fcc419"' + SW + '/>' + R(-12, -18, 23, 5, "#f59f00", 1.6) + '<rect x="-15" y="19" width="48" height="7" rx="3.5" fill="#495057"' + SW + '/>',
+  flip: pal => '<ellipse cx="8" cy="14" rx="16" ry="6.5" fill="' + pal[1] + '" stroke="' + pal[3] + '" stroke-width="2.4"/><ellipse cx="9" cy="23" rx="24" ry="5" fill="#22b8cf"' + SW + '/>' + P("M-2 22 L6 12 L16 22", "none", 0, ' stroke="#f76707" stroke-width="3.6" stroke-linecap="round"'),
+  heels: pal => '<ellipse cx="8" cy="10" rx="16" ry="6" fill="' + pal[1] + '" stroke="' + pal[3] + '" stroke-width="2.4"/><path d="M-12 8 Q-2 12 6 13 Q20 14 30 20 L30 23 L8 23 Q0 18 -8 18 Z" fill="#e03131"' + SW + '/><path d="M-12 8 L-11 28 L-7 28 L-5 16" fill="#e03131"' + SW + '/>',
+  bunny: () => '<ellipse cx="8" cy="15" rx="24" ry="11" fill="#fff"' + SW + '/><path d="M18 6 Q14 -12 20 -13 Q25 -10 22 6 M24 7 Q26 -9 32 -8 Q34 -2 27 9" fill="#fff"' + SW + '/><path d="M19 3 Q17 -8 20 -9 M26 3 Q28 -5 30 -5" fill="none" stroke="#ffc9de" stroke-width="2.4"/>' + C(30, 15, 2.6, "#f783ac") + C(22, 11, 1.8, OUT) + C(28, 9, 1.8, OUT)
 };
+function shoeAt(sh, f, s, flip, pal) { return '<g transform="translate(' + f1(f[0]) + " " + f1(f[1]) + ")" + (s ? " rotate(" + s + ")" : "") + (flip ? " scale(-1 1)" : "") + ' scale(1 1.08)">' + sh(pal) + "</g>"; }
 
 /* ---------------- Dans la main (main gauche en 16,166) ---------------- */
 const HAND = {
-  bottle: R(6, 136, 21, 50, "#8ce99a", 2.5, 6) + R(9, 128, 15, 10, "#2f9e44", 2, 3) + R(6, 150, 21, 22, "#69db7c", 0) + P("M12 166 Q16 154 22 160 Q20 168 12 166 Z", "#fff") + P("M13 165 L20 159", "none", 0, ' stroke="#69db7c" stroke-width="1.4"') + R(6, 136, 21, 50, "none", 2.5, 6),
+  bottle: '<g transform="translate(25 156) rotate(-16)">' + R(-4.5, -37, 9, 7, "#3f8f22", 2.2, 2) + R(-10, -32, 20, 12, "#4f9a2b", 2.4, 4) + R(-12, -22, 24, 44, "#a8dd6e", 2.6, 8) + R(-12, 10, 24, 12, "#8acb4f", 0, 0) + R(-12, -22, 24, 44, "none", 2.6, 8) +
+    R(-9, -18, 4.5, 26, "#fff", 0, 2.2).replace("/>", ' opacity=".45"/>') + '<path d="M-6 6 Q-5 -9 8 -10 Q8 4 -6 6 Z" fill="#fff" stroke="#2f4f1c" stroke-width="1.6"/><path d="M-6 6 Q-3 4 1 -2 Q-1 -6 0 -10 Q3 -3 1 -2 Q4 -3 8 -10 Q0 -2 -6 6 Z" fill="#5fae2e"/><path d="M-4.5 4.5 Q1 -1 6 -8" fill="none" stroke="#2f4f1c" stroke-width="1.2"/></g>',
   apple: P("M16 148 Q4 140 4 156 Q6 176 16 172 Q26 176 28 156 Q28 140 16 148 Z", "#e03131", 2.2) + P("M16 148 Q16 140 19 136", "none", 0, ' stroke="#5c3a21" stroke-width="2.5"') + P("M18 140 Q26 134 28 140 Q22 144 18 140 Z", "#40c057", 1.5),
   carrot: P("M10 140 L22 140 L16 190 Z", "#fd7e14", 2.2) + P("M12 150 h5 M13 160 h4 M14 170 h3", "none", 0, ' stroke="#d9480f" stroke-width="1.5"') + P("M16 140 Q8 126 10 120 Q16 130 16 140 Q16 124 22 118 Q22 132 16 140", "#40c057", 1.5),
   dumbbell: R(-2, 163, 36, 6, "#868e96", 2, 3) + R(-6, 152, 9, 28, "#343a40", 2, 3) + R(29, 152, 9, 28, "#343a40", 2, 3),
@@ -255,6 +308,7 @@ const ITEMS = [
   ["hat_crown", "hat", "Couronne", "Crown", "crown", ["eq", 30]],
   // Lunettes
   ["gl_round", "glasses", "Lunettes rondes", "Round glasses", "round", ["streak", 2]],
+  ["gl_sunup", "glasses", "Lunettes relevées sur le front", "Sunglasses on the forehead", "sunup", ["free"]],
   ["gl_sun", "glasses", "Lunettes de soleil", "Sunglasses", "sun", ["free"]],
   ["gl_nerd", "glasses", "Grosses lunettes", "Nerd glasses", "nerd", ["scan", 50]],
   ["gl_heart", "glasses", "Lunettes cœur", "Heart glasses", "heart", ["eq", 1]],
@@ -330,14 +384,15 @@ const ITEMS = [
   ["sh_astro", "shoes", "Bottes lunaires", "Moon boots", "astro", ["streak", 60]],
   ["sh_gold", "shoes", "Baskets en or", "Golden trainers", "gold", ["eq", 50]],
   // Couleur du cœur
-  // Poses
+  // Poses (les vêtements suivent chaque pose)
   ["po_thumb", "pose", "Pouce levé", "Thumbs up", "thumb", ["free"]],
-  ["po_wave", "pose", "Coucou", "Hello wave", "wave", ["free"]],
-  ["po_victory", "pose", "Victoire", "Victory", "victory", ["eq", 1]],
-  ["po_muscle", "pose", "Gros muscles", "Big muscles", "muscle", ["move", 3]],
-  ["po_run", "pose", "En pleine course", "Running", "run", ["streak", 5]],
+  ["po_peace", "pose", "Peace et clin d'œil", "Peace & wink", "peace", ["free"]],
+  ["po_dab", "pose", "Le dab", "The dab", "dab", ["eq", 1]],
+  ["po_jump", "pose", "Saut de joie", "Jump for joy", "jump", ["streak", 3]],
+  ["po_flex", "pose", "Gros biceps", "Big biceps", "flex", ["move", 3]],
+  ["po_run", "pose", "Sprint", "Sprint", "run", ["streak", 5]],
   ["po_hero", "pose", "Super-héros", "Superhero", "hero", ["wins", 1]],
-  ["po_love", "pose", "Cœur avec les bras", "Heart arms", "love", ["eq", 10]],
+  ["po_disco", "pose", "Roi du disco", "Disco king", "disco", ["eq", 10]],
   // Dans la main
   ["ha_bottle", "hand", "Gourde de sport", "Sports bottle", "bottle", ["free"]],
   ["ha_apple", "hand", "Pomme", "Apple", "apple", ["fl", 1]],
@@ -396,7 +451,7 @@ const ITEMS = [
   ["bd_cardio", "badge", "Cœur de champion", "Champion's heart", ["🫀", "#ff8787"], ["eq", 100]]
 ].map(([id, cat, fr, en, art, need]) => ({ id, cat, fr, en, art, need }));
 // Cadrage des vignettes : on zoome sur la partie du corps concernée
-const THUMB = { pose: "0 20 200 200", hand: "-10 84 64 116", hat: "16 -14 168 112", glasses: "44 70 112 64", mous: "50 84 100 76", top: "0 64 200 170", pants: "40 136 120 112", shoes: "52 192 96 54", badge: "72 128 56 56" };
+const THUMB = { pose: "-6 14 212 212", hand: "-8 98 76 76", hat: "14 -14 172 112", glasses: "40 54 124 76", mous: "54 92 104 64", top: "0 70 200 150", pants: "44 140 120 70", shoes: "34 164 132 60", badge: "80 128 58 56" };
 const CATS = [["sex", "🚻"], ["pose", "🤸"], ["hat", "🎩"], ["glasses", "🕶️"], ["mous", "🥸"], ["top", "👕"], ["pants", "👖"], ["shoes", "👟"], ["hand", "🧴"], ["badge", "🏅"], ["color", "🎨"]];
 const byId = {}; ITEMS.forEach(x => { byId[x.id] = x; });
 
@@ -406,71 +461,93 @@ function art(id) { const x = byId[id]; return x ? x.art : null; }
 function draw(o, size, opt) {
   o = o || {}; opt = opt || {};
   const id = "sd" + (++uid), s = size || 160, f = o.sex === "f";
-  const pal = BODY[art(o.color) || "red"] || BODY.red, dark = pal[2];
+  const pal = BODY[art(o.color) || "red"] || BODY.red, line = pal[3];
   const top = TOPS[art(o.top)], pants = PANTS[art(o.pants)], sh = SHOES[art(o.shoes)] || SHOES.sneakers;
-  const pose = POSES[opt.pose || art(o.pose) || "thumb"] || POSES.thumb;
+  const pose = POSES[opt.pose || art(o.pose) || "thumb"] || POSES.thumb, Lb = limbs(pose);
+  const RB = '<g transform="rotate(' + (pose.lean || 0) + ' 100 110)">'; // repère du cœur, penché
   const fill = art(o.color) === "rainbow"
     ? '<linearGradient id="g' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6b6b"/><stop offset=".25" stop-color="#ffd43b"/><stop offset=".5" stop-color="#69db7c"/><stop offset=".75" stop-color="#4dabf7"/><stop offset="1" stop-color="#9775fa"/></linearGradient>'
-    : '<linearGradient id="g' + id + '" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="' + pal[0] + '"/><stop offset="1" stop-color="' + pal[1] + '"/></linearGradient>';
+    : '<linearGradient id="g' + id + '" x1=".2" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="' + pal[0] + '"/><stop offset=".55" stop-color="' + pal[1] + '"/><stop offset="1" stop-color="' + pal[2] + '"/></linearGradient>';
+  const squash = x => '<g transform="translate(0 158) scale(1 .72) translate(0 -158)">' + x + "</g>";
   let g = "";
-  // Ombre
-  g += E(100, 238, 46, 6, "#000", 0, ' opacity=".13"');
   // Derrière le corps : cheveux longs blonds (Sovée femme), cape, capuche
-  if (f) g += P("M48 66 Q20 96 26 150 Q30 186 50 200 Q44 170 52 140 Z M152 66 Q180 96 174 150 Q170 186 150 200 Q156 170 148 140 Z", "#ffd43b", 2.5) +
+  let back = "";
+  if (f) back += P("M48 66 Q20 96 26 150 Q30 186 50 200 Q44 170 52 140 Z M152 66 Q180 96 174 150 Q170 186 150 200 Q156 170 148 140 Z", "#ffd43b", 2.5) +
     P("M38 110 Q34 150 46 186 M162 110 Q166 150 154 186", "none", 0, ' stroke="#f0b400" stroke-width="2" stroke-linecap="round"');
-  if (top && top.back) g += top.back;
+  if (top && top.back) back += top.back;
+  if (back) g += RB + back + "</g>";
   // Jambes, pantalon, chaussures (les chaussures suivent les pieds de la pose)
-  g += limb(qd(pose.legL), dark) + limb(qd(pose.legR), dark);
-  if (pants) g += typeof pants === "string" ? pants : drawLegs(pants, pose);
-  const fl = pose.legL[2], fr = pose.legR[2];
-  g += '<g transform="translate(' + f1(fl[0] - 86) + " " + f1(fl[1] - 222) + ')"><g clip-path="url(#l' + id + ')">' + sh + "</g></g>" +
-    '<g transform="translate(' + f1(fr[0] - 114) + " " + f1(fr[1] - 222) + ')"><g clip-path="url(#r' + id + ')">' + sh + "</g></g>";
-  if (top && top.skirt) g += top.skirt;
-  // Bras, manches, objet tenu et gants
-  const hl = pose.armL[2], hr = pose.armR[2];
-  let arms = limb(qd(pose.armL), dark) + limb(qd(pose.armR), dark);
-  if (pose.bulge) arms += [pose.armL, pose.armR].map(c => { const m = qpt(c, 0.45); return C(f1(m[0]), f1(m[1] - 4), 7, dark, 2.5); }).join("");
-  if (top && top.sl) arms += typeof top.sl === "string" ? top.sl : drawSleeves(top.sl, pose);
-  const hd = HAND[art(o.hand)];
-  if (hd && !pose.noHold) arms += '<g transform="translate(' + f1(hl[0] - 16) + " " + f1(hl[1] - 166) + ')">' + hd + "</g>";
-  arms += hand(hl[0], hl[1], hd && !pose.noHold ? "hold" : pose.hl === "hold" ? "fist" : pose.hl, -1) + hand(hr[0], hr[1], pose.hr, 1);
-  if (pose.heart) arms += '<path transform="translate(88 6) scale(.2)" d="' + HEART + '" fill="#ff6b8a" stroke="' + OUT + '" stroke-width="10"/>';
-  if (!pose.front) g += arms;
-  // Le cœur
-  g += '<path transform="' + HT + '" d="' + HEART + '" fill="url(#g' + id + ')"/>';
-  if (top) g += '<g clip-path="url(#c' + id + ')">' + top.body + "</g>";
-  g += '<path transform="' + HT + '" d="' + HEART + '" fill="none" stroke="' + OUT + '" stroke-width="' + f1(3.4 / 1.3) + '"/>';
-  if (pose.front) g += arms;
-  // Reflet
-  g += E(60, 72, 13, 7.5, "#fff", 0, ' opacity=".45" transform="rotate(-28 60 72)"');
-  // Visage
-  const mood = opt.mood || "happy";
-  g += E(64, 120, 8, 5, "#ff9aa8", 0, ' opacity=".85"') + E(136, 120, 8, 5, "#ff9aa8", 0, ' opacity=".85"');
-  if (mood === "wink") g += E(79, 103, 6.5, 8.5, OUT) + C(81.5, 99.5, 2.3, "#fff") + P("M113 104 q8 -8 16 0", "none", 0, ' stroke="' + OUT + '" stroke-width="3.6" stroke-linecap="round"');
-  else if (mood === "happy2") g += P("M71 105 q8 -9 16 0 M113 105 q8 -9 16 0", "none", 0, ' stroke="' + OUT + '" stroke-width="3.6" stroke-linecap="round"');
-  else g += E(79, 103, 6.5, 8.5, OUT) + E(121, 103, 6.5, 8.5, OUT) + C(81.5, 99.5, 2.3, "#fff") + C(123.5, 99.5, 2.3, "#fff");
-  if (f) g += P("M71 96 l-5 -4 M73 94 l-3 -6 M129 96 l5 -4 M127 94 l3 -6", "none", 0, ' stroke="' + OUT + '" stroke-width="2.2" stroke-linecap="round"');
-  if (mood === "wow") g += E(100, 128, 6, 7.5, OUT);
-  else if (mood === "sad") g += P("M90 132 Q100 122 110 132", "none", 0, ' stroke="' + OUT + '" stroke-width="3.2" stroke-linecap="round"');
-  else g += P("M86 122 Q100 140 114 122 Z", OUT, 2.4) + E(100, 131, 5.5, 3, "#ff7b8c");
-  if (f) g += P("M86 122 Q100 128 114 122", "none", 0, ' stroke="#e64980" stroke-width="2.4" stroke-linecap="round"');
-  // Frange blonde (Sovée femme)
-  if (f) g += P("M46 66 Q52 40 78 44 Q92 46 100 62 Q108 46 122 44 Q148 40 154 66 Q148 58 136 60 Q124 54 116 66 Q108 58 100 70 Q92 58 84 66 Q76 54 64 60 Q52 58 46 66 Z", "#ffd43b", 2.5) +
+  g += limb(qd(Lb.legL), pal[1], line, 8.5) + limb(qd(Lb.legR), pal[1], line, 8.5);
+  if (pants && typeof pants !== "string") g += drawLegs(pants, Lb);
+  g += shoeAt(sh, pose.lL.f, pose.lL.s, !pose.lL.m, pal) + shoeAt(sh, pose.lR.f, pose.lR.s, pose.lR.m === 0, pal);
+  if (typeof pants === "string" || (top && top.skirt)) g += RB + squash((typeof pants === "string" ? pants : "") + (top && top.skirt ? top.skirt : "")) + "</g>";
+  // Bras et manches
+  const arm = (c, side) => {
+    let x = limb(qd(c), pal[1], line, 8);
+    if (pose.bulge) { const m = c.el || qpt(c, 0.5); x += C(f1(m[0]), f1(m[1] - 5), 8, pal[1], 0).replace("/>", ' stroke="' + line + '" stroke-width="2.6"/>'); }
+    if (top && top.sl) x += drawSleeves(top.sl, c);
+    return x;
+  };
+  const armL = arm(Lb.armL), armR = arm(Lb.armR);
+  g += (pose.L.front ? "" : armL) + (pose.R.front ? "" : armR);
+  // Le cœur, ses vêtements et son visage (repère du cœur)
+  let b = '<path transform="' + HT + '" d="' + HEART + '" fill="url(#g' + id + ')"/>';
+  b += '<g clip-path="url(#c' + id + ')"><ellipse cx="52" cy="150" rx="62" ry="44" fill="' + pal[2] + '" opacity=".28"/>' + (top ? top.body : "") + "</g>";
+  b += '<path transform="' + HT + '" d="' + HEART + '" fill="none" stroke="' + line + '" stroke-width="' + f1(3.6 / 1.3) + '" stroke-linejoin="round"/>';
+  if (!top) b += E(138, 58, 14, 5.5, "#fff", 0, ' opacity=".5" transform="rotate(22 138 58)"') + E(64, 64, 8, 3.6, "#fff", 0, ' opacity=".4" transform="rotate(-24 64 64)"');
+  else b += E(138, 58, 12, 4.5, "#fff", 0, ' opacity=".45" transform="rotate(22 138 58)"');
+  // Visage (décalé, Sovée regarde un peu de côté comme sur le dessin)
+  const mood = opt.mood || pose.mood || "happy", DK = "#2b0f12";
+  let fc = E(63, 117, 8.5, 5.5, "#ff8fa0", 0, ' opacity=".75"') + E(137, 116, 8.5, 5.5, "#ff8fa0", 0, ' opacity=".75"');
+  const closed = x => P("M" + (x - 10) + " 106 Q" + x + " 94 " + (x + 11) + " 105", "none", 0, ' stroke="' + DK + '" stroke-width="4.4" stroke-linecap="round"');
+  const open = x => E(x, 103, 6.2, 8.2, DK) + C(x + 2.2, 99.6, 2.3, "#fff");
+  const bigMouth = '<path d="M86 116 Q101 120 116 114 Q117 134 102 139 Q87 138 86 116 Z" fill="#5a0f17" stroke="' + DK + '" stroke-width="2.6" stroke-linejoin="round"/>' +
+    '<path d="M88 117.4 Q101 121 114.6 115.6 L114.2 119.6 Q101 124.6 88.6 121.4 Z" fill="#fff"/>' +
+    '<clipPath id="m' + id + '"><path d="M86 116 Q101 120 116 114 Q117 134 102 139 Q87 138 86 116 Z"/></clipPath><ellipse clip-path="url(#m' + id + ')" cx="103" cy="135" rx="10" ry="6" fill="#ff6f80"/>';
+  if (mood === "wink") fc += open(80) + closed(122);
+  else if (mood === "happy" || mood === "happy2") fc += closed(80) + closed(122);
+  else fc += open(80) + open(122);
+  if (mood === "grin") fc += P("M68 90 L88 95 M134 90 L114 95", "none", 0, ' stroke="' + DK + '" stroke-width="3.4" stroke-linecap="round"');
+  if (f) fc += P("M70 96 l-5 -4 M73 94 l-3 -6 M130 96 l5 -4 M127 94 l3 -6", "none", 0, ' stroke="' + DK + '" stroke-width="2.2" stroke-linecap="round"');
+  if (mood === "wow") fc += E(101, 127, 6, 7.5, "#5a0f17", 0, ' stroke="' + DK + '" stroke-width="2.4"');
+  else if (mood === "sad") fc += P("M90 132 Q101 121 112 132", "none", 0, ' stroke="' + DK + '" stroke-width="3.4" stroke-linecap="round"');
+  else if (mood === "proud") fc += P("M86 120 Q101 136 116 119", "none", 0, ' stroke="' + DK + '" stroke-width="3.6" stroke-linecap="round"');
+  else if (mood === "grin") fc += '<path d="M85 117 Q101 122 117 116 Q114 134 101 135 Q88 134 85 117 Z" fill="#fff" stroke="' + DK + '" stroke-width="2.6" stroke-linejoin="round"/>' + P("M86 125 Q101 129 116 124 M93 119 V133 M101 120 V135 M109 119 V133", "none", 0, ' stroke="' + DK + '" stroke-width="1.4"');
+  else if (mood === "wink") fc += bigMouth + '<path d="M98 132 Q100 146 108 144 Q112 140 109 131 Z" fill="#ff6f80" stroke="' + DK + '" stroke-width="2.2"/>';
+  else fc += bigMouth;
+  if (f) fc += P("M86 117 Q101 121 116 115", "none", 0, ' stroke="#e64980" stroke-width="2.4" stroke-linecap="round"');
+  const mo = MOUS[art(o.mous)]; if (mo) fc += mo;
+  const glA = art(o.glasses), gl = GLASSES[glA];
+  if (gl && glA !== "sunup") fc += gl();
+  b += '<g transform="translate(5 2)">' + fc + "</g>";
+  // Badge sur la poitrine, frange blonde, chapeau, lunettes relevées
+  const bd = art(o.badge); if (bd) b += '<g transform="translate(4 2)">' + badge(bd[0], bd[1]) + "</g>";
+  if (f) b += P("M46 66 Q52 40 78 44 Q92 46 100 62 Q108 46 122 44 Q148 40 154 66 Q148 58 136 60 Q124 54 116 66 Q108 58 100 70 Q92 58 84 66 Q76 54 64 60 Q52 58 46 66 Z", "#ffd43b", 2.5) +
     P("M70 50 Q78 48 86 52", "none", 0, ' stroke="#fff3bf" stroke-width="2.5" stroke-linecap="round"');
-  // Accessoires
-  const mo = MOUS[art(o.mous)]; if (mo) g += mo;
-  const gl = GLASSES[art(o.glasses)]; if (gl) g += gl();
-  const bd = art(o.badge); if (bd && top) g += badge(bd[0], bd[1]); else if (bd) g += badge(bd[0], bd[1]);
-  const hat = HATS[art(o.hat)]; if (hat) g += '<g transform="' + HAT_T + '">' + hat + "</g>";
+  const hat = HATS[art(o.hat)];
+  if (hat) b += hat.raw ? hat.raw : '<g transform="' + HAT_T + '">' + hat + "</g>";
+  if (gl && glA === "sunup") b += '<g transform="translate(5 2)">' + gl() + "</g>";
+  g += RB + b + "</g>";
+  // Bras devant, objet tenu, gants (toujours par-dessus)
+  g += (pose.L.front ? armL : "") + (pose.R.front ? armR : "");
+  const hd = HAND[art(o.hand)];
+  [["L", Lb.armL, true], ["R", Lb.armR, false]].forEach(([k, c, left]) => {
+    const P2 = pose[k], w = c[2];
+    if (P2.g === "hold") {
+      if (hd) g += '<g transform="translate(' + f1(w[0] - 25) + " " + f1(w[1] - 152) + ')"><g transform="translate(9 -14)">' + hd + "</g></g>";
+      g += glove(w, "hold", P2.a, left);
+    } else g += glove(w, P2.g, P2.a, left);
+  });
+  if (pose.fx && FX[pose.fx]) g += FX[pose.fx];
   if (opt.extra) g += opt.extra;
-  if (pose.tilt) g = E(100, 238, 46, 6, "#000", 0, ' opacity=".13"') + '<g transform="rotate(' + pose.tilt + ' 100 236)">' + g.replace(E(100, 238, 46, 6, "#000", 0, ' opacity=".13"'), "") + "</g>";
-  const vb = (opt.vb || "0 -14 200 262").split(" ").map(Number);
+  if (pose.dy) g = '<g transform="translate(0 ' + pose.dy + ')">' + g + "</g>";
+  const sh0 = pose.dy ? E(100, 214, 44, 4.5, "#000", 0, ' opacity=".1"') : E(100, 214, 62, 5.5, "#000", 0, ' opacity=".14"');
+  const vb = (opt.vb || "0 -12 200 232").split(" ").map(Number);
   return '<svg class="sovee-dress" width="' + s + '" height="' + Math.round(s * vb[3] / vb[2]) + '" viewBox="' + vb.join(" ") + '" aria-hidden="true"><defs>' + fill +
-    '<clipPath id="c' + id + '"><path transform="' + HT + '" d="' + HEART + '"/></clipPath>' +
-    '<clipPath id="l' + id + '"><rect x="-40" y="150" width="140" height="120"/></clipPath><clipPath id="r' + id + '"><rect x="100" y="150" width="140" height="120"/></clipPath></defs>' + g + "</svg>";
+    '<clipPath id="c' + id + '"><path transform="' + HT + '" d="' + HEART + '"/></clipPath></defs>' + sh0 + g + "</svg>";
 }
 // Tenue de base : la tenue de sport du dessin d'origine (bandeau, lunettes de soleil, gourde, baskets blanches)
-const BASE = { sex: "m", pose: "po_thumb", hat: "hat_headband", glasses: "gl_sun", mous: null, top: null, pants: null, shoes: "sh_sneakers", hand: "ha_bottle", badge: null, color: "co_red" };
+const BASE = { sex: "m", pose: "po_thumb", hat: "hat_headband", glasses: "gl_sunup", mous: null, top: null, pants: null, shoes: "sh_sneakers", hand: "ha_bottle", badge: null, color: "co_red" };
 // Sovée homme roi / Sovée femme reine (pour les jeux)
 const king = (size, extra) => draw(Object.assign({ sex: "m", hat: "hat_crown", top: "top_suit", pants: "pa_suit", shoes: "sh_black" }, extra || {}), size);
 const queen = (size, extra) => draw(Object.assign({ sex: "f", hat: "hat_crown", top: "top_gala", shoes: "sh_heels" }, extra || {}), size);

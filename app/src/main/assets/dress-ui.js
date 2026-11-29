@@ -21,6 +21,11 @@ if (!O.v2) { // passage à la tenue de sport de base pour ceux qui avaient déj�
   if (!O.hand) O.hand = "ha_bottle";
   O.v2 = 1; saveSettings();
 }
+if (!O.v3) { // Sovée redessiné comme le dessin d'origine : lunettes relevées sur le bandeau, nouvelles poses
+  if (O.glasses === "gl_sun") O.glasses = "gl_sunup";
+  if (!D.byId[O.pose]) O.pose = "po_thumb";
+  O.v3 = 1; saveSettings();
+}
 window.__soveeOutfit = O;
 
 /* ================= Jours d'utilisation ================= */
