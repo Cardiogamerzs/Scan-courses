@@ -415,4 +415,16 @@ add("es", { uf_isFood: "¿Es un alimento? Añadir su ficha", uf_unknownHelp: "A�
   uf_needName: "Ponle al menos un nombre.", uf_needData: "Añade los ingredientes o al menos un valor nutricional para que Sovée pueda puntuarlo.",
   uf_remove: "Borrar mi ficha", uf_yours: "Ficha añadida por ti", uf_completed: "Ficha completada por ti", uf_toOff: "Añadir a Open Food Facts",
   uf_offHelp: "¿Quieres ayudar a todos?", uf_fromCommunity: "Composición añadida por usuarios de Sovée (leída en la etiqueta). Valores nutricionales desconocidos." });
+add("fr", { k_en_lvl0: "Sovée est à plat 😴", k_en_lvl1: "Sovée se réveille doucement", k_en_lvl2: "Sovée reprend des couleurs", k_en_lvl3: "Sovée est en forme !", k_en_lvl4: "Sovée déborde d'énergie ⚡", k_en_lvl5: "Sovée est ultra en forme !",
+  k_en_pts: (n, m) => "Énergie : " + n + " / " + m + " points", k_en_next: x => "Prochain point : " + x + ".",
+  k_en_say0: "Elle n'a plus de forces… Chaque repère du jour lui redonne de l'énergie.", k_en_say1: "Elle ouvre un œil, continue !", k_en_say2: "Ça va mieux, elle se redresse.", k_en_say3: "Elle a remis son bandeau de sport !", k_en_say4: "Encore un petit effort pour la mettre au top !",
+  k_en_say5: "Tous les repères du jour sont atteints : bravo, elle pète la forme ! 🎉" });
+add("en", { k_en_lvl0: "Sovée is worn out 😴", k_en_lvl1: "Sovée is slowly waking up", k_en_lvl2: "Sovée is getting her colour back", k_en_lvl3: "Sovée is feeling good!", k_en_lvl4: "Sovée is bursting with energy ⚡", k_en_lvl5: "Sovée is super fit!",
+  k_en_pts: (n, m) => "Energy: " + n + " / " + m + " points", k_en_next: x => "Next point: " + x + ".",
+  k_en_say0: "She has no strength left… Every goal you reach today gives her energy back.", k_en_say1: "She's opening one eye, keep going!", k_en_say2: "She's feeling better and standing up straight.", k_en_say3: "She's put her sports headband back on!", k_en_say4: "One more push to get her to the top!",
+  k_en_say5: "All of today's goals reached: well done, she's in top shape! 🎉" });
+add("es", { k_en_lvl0: "Sovée está agotada 😴", k_en_lvl1: "Sovée se despierta poco a poco", k_en_lvl2: "Sovée recupera el color", k_en_lvl3: "¡Sovée está en forma!", k_en_lvl4: "Sovée rebosa energía ⚡", k_en_lvl5: "¡Sovée está súper en forma!",
+  k_en_pts: (n, m) => "Energía: " + n + " / " + m + " puntos", k_en_next: x => "Próximo punto: " + x + ".",
+  k_en_say0: "No le quedan fuerzas… Cada pauta del día le devuelve energía.", k_en_say1: "Abre un ojo, ¡sigue así!", k_en_say2: "Va mejor, se endereza.", k_en_say3: "¡Se ha vuelto a poner la cinta de deporte!", k_en_say4: "¡Un último esfuerzo para ponerla a tope!",
+  k_en_say5: "Todas las pautas del día cumplidas: ¡bravo, está en plena forma! 🎉" });
 })();

@@ -231,11 +231,13 @@ function guideView(body) {
     const val = h("b", { textContent: day[key] + " / " + goal });
     const m = h("button", { type: "button", className: "iconbtn", textContent: "−" }), p = h("button", { type: "button", className: "iconbtn", textContent: "+" });
     const row = h("div", { className: "nrow" + (day[key] >= goal ? " goal" : "") }, h("span", { className: "nico", textContent: ico }), h("div", { className: "nmeta" }, h("b", { textContent: label })), h("div", { className: "stepper" }, m, val, p));
-    const upd = () => { val.textContent = day[key] + " / " + goal; row.classList.toggle("goal", day[key] >= goal); saveDay(); };
+    const upd = () => { val.textContent = day[key] + " / " + goal; row.classList.toggle("goal", day[key] >= goal); saveDay(); pet.update(); };
     m.onclick = () => { if (day[key] > 0) { day[key]--; upd(); } }; p.onclick = () => { day[key]++; upd(); };
     return row;
   };
-  const check = (key, ico, label) => { const cb = h("input", { type: "checkbox", checked: day[key] }); cb.onchange = () => { day[key] = cb.checked; saveDay(); }; return h("label", { className: "shoprow" }, h("span", { className: "nico", textContent: ico }), h("div", { className: "nmeta" }, h("b", { textContent: label })), cb); };
+  const check = (key, ico, label) => { const cb = h("input", { type: "checkbox", checked: day[key] }); cb.onchange = () => { day[key] = cb.checked; saveDay(); pet.update(); }; return h("label", { className: "shoprow" }, h("span", { className: "nico", textContent: ico }), h("div", { className: "nmeta" }, h("b", { textContent: label })), cb); };
+  const pet = energyPet(day);
+  body.append(pet.el);
   body.append(h("div", { className: "sect2", style: "margin-top:0" }, h("h3", { textContent: t("k_today") }), h("span", { textContent: new Date().toLocaleDateString(settings.lang, { weekday: "long", day: "numeric", month: "long" }) })));
   body.append(h("div", { className: "nlist" }, counter("fl", "🥕", t("k_trFL"), 5), counter("water", "💧", t("k_trWater"), 8), counter("dairy", "🥛", t("k_trDairy"), 2), check("whole", "🌾", t("k_trWhole")), check("move", "🏃", t("k_trMove"))));
   // Assiette équilibrée
@@ -251,6 +253,30 @@ function guideView(body) {
   preg.append(h("div", { className: "nlist" }, ...K.PREGNANCY_TIPS.map(([ico, title, txt]) => h("div", { className: "nrow" }, h("span", { className: "nico", textContent: ico }), h("div", { className: "nmeta" }, h("b", { textContent: title }), h("small", { textContent: txt }))))));
   body.append(preg);
   body.append(h("p", { className: "notice", textContent: t("k_pnnsSource") }));
+}
+/* La mascotte prend des forces à chaque repère du jour : 0 point = toute faible, 17 = ultra en forme */
+const ENERGY_GOALS = [["fl", 5, "🥕", "k_trFL"], ["water", 8, "💧", "k_trWater"], ["dairy", 2, "🥛", "k_trDairy"], ["whole", 1, "🌾", "k_trWhole"], ["move", 1, "🏃", "k_trMove"]];
+const ENERGY_MAX = ENERGY_GOALS.reduce((a, g) => a + g[1], 0);
+function energyPoints(day) { return ENERGY_GOALS.reduce((a, [k, goal]) => a + Math.min(goal, +day[k] || 0), 0); }
+function energyPet(day) {
+  const M = window.SoveeMascot;
+  const pic = h("div", { className: "epic" }), name = h("b"), say = h("p", { className: "sub" }), fill = h("i"), count = h("small");
+  const el = h("div", { className: "optcard energycard" }, pic, h("div", { className: "emeta" }, name, h("div", { className: "ebar" }, fill), count, say));
+  let last = -1;
+  const update = () => {
+    const pts = energyPoints(day), e = pts / ENERGY_MAX, lvl = pts === 0 ? 0 : pts >= ENERGY_MAX ? 5 : Math.min(4, 1 + Math.floor((pts - 1) / 4));
+    if (M) pic.innerHTML = pts >= ENERGY_MAX ? '<span class="emax">' + M.img(130) + "</span>" : M.energy(e, 130);
+    el.className = "optcard energycard lvl" + lvl + (last >= 0 && pts > last ? " up" : "");
+    name.textContent = t("k_en_lvl" + lvl);
+    fill.style.width = Math.round(e * 100) + "%";
+    count.textContent = t("k_en_pts", pts, ENERGY_MAX);
+    const next = ENERGY_GOALS.find(([k, goal]) => (+day[k] || 0) < goal);
+    say.textContent = next ? t("k_en_say" + lvl) + " " + t("k_en_next", next[2] + " " + t(next[3])) : t("k_en_say5");
+    if (last >= 0 && pts >= ENERGY_MAX && last < ENERGY_MAX) toast("💪 " + t("k_en_lvl5"));
+    last = pts;
+  };
+  update();
+  return { el, update };
 }
 let eqCat = "all", eqCuis = "all";
 function eqList(body) {

@@ -604,3 +604,21 @@ html.bigtext .btn,html.bigtext .seg button{min-height:48px}
 .darkui .frland{fill:#3a2a26;stroke:#ff8a65}
 .shoprow.rdv .nmeta small{display:block}
 .girow small{display:block;color:var(--muted)}
+/* Manger équilibré : la mascotte prend des forces */
+.energycard{display:flex;align-items:center;gap:12px;margin-bottom:14px;overflow:hidden;transition:background .4s}
+.energycard .epic{flex:none;width:130px;line-height:0;text-align:center}
+.energycard .epic svg,.energycard .epic img{display:inline-block}
+.energycard .emeta{flex:1;min-width:0}
+.energycard .emeta b{display:block;font-size:1.05rem}
+.energycard .emeta .sub{margin:6px 0 0}
+.ebar{height:10px;border-radius:6px;background:var(--line);margin:8px 0 4px;overflow:hidden}
+.ebar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#e8590c,#f2c14e,#2f9e44);transition:width .5s cubic-bezier(.3,1.4,.5,1)}
+.energycard.lvl0 .epic .mascot{animation:sag 3.6s ease-in-out infinite;transform-origin:50% 95%}
+.energycard.lvl3 .epic .mascot,.energycard.lvl4 .epic .mascot{animation:breathe 2.4s ease-in-out infinite;transform-origin:50% 95%}
+.energycard.lvl5{background:linear-gradient(135deg,color-mix(in srgb,#ffd43b 22%,var(--surface)),var(--surface))}
+.energycard.lvl5 .emax{display:inline-block;animation:hop 1.4s cubic-bezier(.3,1.6,.5,1) infinite;filter:drop-shadow(0 0 12px rgba(255,212,59,.9))}
+.energycard.up .epic .mascot,.energycard.up .emax{animation:hop .6s cubic-bezier(.3,1.6,.5,1)}
+.mascot.energy .spark{transform-box:fill-box;transform-origin:center;animation:twinkle 1.4s ease-in-out infinite}
+@keyframes sag{0%,100%{transform:rotate(0)}50%{transform:rotate(-2deg) scaleY(.97)}}
+@keyframes twinkle{0%,100%{opacity:1;scale:1}50%{opacity:.4;scale:.6}}
+@media (max-width:380px){.energycard .epic{width:100px}.energycard .epic svg,.energycard .epic img{width:100px;height:auto}}
