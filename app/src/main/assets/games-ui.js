@@ -216,6 +216,7 @@ function dressed(size, mood) {
   const D = window.SoveeDress; if (!D || !D.current) return "";
   try { return D.current(size, { mood: mood === "cheer" || mood === "laugh" ? "happy2" : mood === "sad" || mood === "wow" || mood === "wink" ? mood : "happy" }) || ""; } catch (e) { return ""; }
 }
+G.dressed = (size, mood) => dressed(size, mood);
 function confetti(host) {
   const box = h("div", { className: "gconf" });
   const cols = ["#e8333a", "#ffd43b", "#7cc242", "#4dabf7", "#f783ac", "#ff922b"];
