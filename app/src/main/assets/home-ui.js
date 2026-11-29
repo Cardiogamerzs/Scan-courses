@@ -179,8 +179,10 @@ ctx.layoutHome = tiles => {
     const reset = h("button", { type: "button", className: "btn", textContent: "↺ " + t("hw_reset") });
     reset.onclick = () => { settings.home.items = defaults(tiles); saveSettings(); ctx.render(); toast("↺ " + t("hw_resetDone")); };
     block.append(h("div", { className: "heditbar" }, add, reset));
+    block.append(h("p", { className: "notice", textContent: "📱 " + t("hw_phone") }));
   }
   wire(grid, items);
+  if (ctx.pushWidgets) ctx.pushWidgets();
   return block;
 };
 
@@ -259,6 +261,69 @@ function wire(grid, items) {
 window.addEventListener("pointermove", e => { if (window.__homeDrag) window.__homeDrag.onMove(e); }, { passive: false });
 window.addEventListener("pointerup", e => { if (window.__homeDrag) window.__homeDrag.onUp(e); });
 window.addEventListener("pointercancel", e => { if (window.__homeDrag) window.__homeDrag.onUp(e); });
+/* ================= Vrais widgets Android (écran d'accueil du téléphone) ================= */
+// L'appli calcule le contenu de chaque widget et l'envoie à Android (SoveeWidgets.kt) quand il change.
+const NAT = ctx.NATIVE;
+function svgPng(svg, w, h) {
+  return new Promise(res => {
+    try {
+      const img = new Image(), c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      img.onload = () => { try { const g = c.getContext("2d"); const k = Math.min(w / img.width, h / img.height); g.drawImage(img, (w - img.width * k) / 2, (h - img.height * k) / 2, img.width * k, img.height * k); res(c.toDataURL("image/png").split(",")[1]); } catch (e) { res(""); } };
+      img.onerror = () => res("");
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" '));
+    } catch (e) { res(""); }
+  });
+}
+function widgetData() {
+  const out = {}, D = window.SoveeDress, day = todayKey();
+  if (D && ctx.dressApi) {
+    const st = ctx.dressApi.stats(), have = D.ITEMS.filter(it => ctx.dressApi.unlocked(it, st)).length;
+    out.sovee = { j: { title: "👕 " + t("dr_title"), big: "🔥 " + st.st.cur + " " + t("dr_st_streak"), sub: "🎁 " + have + "/" + D.ITEMS.length + " " + t("dr_st_items") + " · 💚 " + st.eq + " " + t("dr_st_eq"), progress: Math.round(have / D.ITEMS.length * 100), open: "dress" }, svg: D.current(200) };
+  }
+  const bd = (lsGet("sc-balance-day", {}) || {})[day] || {};
+  const G = [["fl", 5, "🥕"], ["water", 8, "💧"], ["dairy", 2, "🥛"], ["whole", 1, "🌾"], ["move", 1, "🏃"]];
+  const pts = G.reduce((a, [k, n]) => a + Math.min(n, +bd[k] || 0), 0);
+  out.balance = { j: { title: "🥗 " + t("modBalance"), big: pts + "/17", sub: t("hw_points"), progress: Math.round(pts / 17 * 100), lines: [G.map(([k, n, ic]) => ic + " " + Math.min(n, +bd[k] || 0) + "/" + n).join("   ")], day: new Date().toISOString().slice(0, 10) === day ? day : day, staleBig: "0/17", staleSub: t("hw_newDay"), open: "balance" },
+    svg: window.SoveeMascot && SoveeMascot.energy ? SoveeMascot.energy(pts / 17, 160) : "" };
+  const shop = (ctx.shopApi ? ctx.shopApi.get() : lsGet("sc-shop", [])).filter(x => !x.done);
+  out.shop = { j: { title: "🛒 " + t("hw_shop"), big: shop.length ? t("nItems", shop.length) : "", sub: shop.length ? "" : t("hw_shopEmpty"), lines: shop.slice(0, 6).map(x => "• " + x.name), open: "shop" } };
+  const today = new Date(day + "T12:00").getTime();
+  const fr = (lsGet("sc-expiry", []) || []).slice().sort((a, b) => a.date < b.date ? -1 : 1);
+  out.fridge = { j: { title: "🧊 " + t("modFridge"), sub: fr.length ? "" : t("hw_fridgeEmpty"), lines: fr.slice(0, 5).map(x => { const d = Math.round((new Date(x.date + "T12:00").getTime() - today) / DAY); return (d < 0 ? "⚠️ " : d <= 1 ? "⏰ " : "📅 ") + x.name + " · " + (d < 0 ? t("hw_late") : d === 0 ? t("hw_today") : d === 1 ? t("hw_tomorrow") : t("hw_inDays", d)); }), open: "fridge" } };
+  if (ctx.extrasApi) {
+    const pr = ctx.extrasApi.progress();
+    out.progress = { j: { title: "🏆 " + t("modProgress"), big: pr.filter(x => x.done).length + "/" + pr.length, sub: t("hw_challenges"), progress: Math.round(pr.reduce((a, x) => a + x.n / x.goal, 0) / pr.length * 100), lines: pr.map(x => (x.done ? "✅ " : x.ic + " ") + t("ch_" + x.k) + " · " + x.n + "/" + x.goal), open: "progress" } };
+    const p = ctx.extrasApi.pregInfo();
+    out.family = { j: p ? (p.days > 0 ? { title: "🤰 " + t("modFamily"), big: p.sa + " " + t("hw_sa"), sub: t("hw_daysLeft", p.days), progress: Math.round(p.sa / 41 * 100), lines: [t("hw_tri", p.tri)], open: "family" } : { title: "👶 " + t("modFamily"), big: t("hw_born"), open: "family" }) : { title: "🤰 " + t("modFamily"), sub: t("hw_pregEmpty"), open: "family" } };
+  }
+  return out;
+}
+let pushing = false;
+async function pushWidgets() {
+  if (!NAT || !NAT.setWidget || pushing) return;
+  pushing = true;
+  try {
+    const cache = lsGet("sc-wdg-cache", {}) || {}, data = widgetData();
+    for (const k of Object.keys(data)) {
+      const js = JSON.stringify(data[k].j), sig = js + (data[k].svg || "").length + ":" + (data[k].svg || "").slice(-200);
+      if (cache[k] === sig) continue;
+      const png = data[k].svg ? await svgPng(data[k].svg, 220, 220) : "";
+      try { NAT.setWidget(k, js, png); cache[k] = sig; } catch (e) {}
+    }
+    lsSet("sc-wdg-cache", cache);
+  } finally { pushing = false; }
+}
+let pushTimer = null;
+ctx.pushWidgets = () => { clearTimeout(pushTimer); pushTimer = setTimeout(pushWidgets, 800); };
+setTimeout(ctx.pushWidgets, 1500);
+document.addEventListener("visibilitychange", () => { if (document.hidden) pushWidgets(); else ctx.pushWidgets(); });
+setInterval(() => { if (!document.hidden) ctx.pushWidgets(); }, 20000);
+const trk = ctx.track; if (trk) ctx.track = (e, d) => { trk(e, d); ctx.pushWidgets(); };
+// Widget « liste de courses » : ouvre directement l'onglet Courses
+const ow = window.onWidget;
+window.onWidget = a => { if (a === "shop") { if (ctx.setRecipeTab) ctx.setRecipeTab("shop"); go("recipes"); return; } if (ow) ow(a); else if (ctx.VIEWS[a]) go(a); };
+
 // Retour : quitte d'abord le mode édition
 ctx.backHooks.push(() => { if (editing && ctx.view() === "home") { editing = false; ctx.render(); return true; } return false; });
 });

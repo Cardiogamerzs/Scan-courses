@@ -194,7 +194,7 @@ VIEWS.dress = root => {
       // Objets gagnés d'abord, puis les verrouillés du plus proche au plus lointain
       const score = it => { const [a, n] = prog(it.need, S); return a / n; };
       items.slice().sort((a, b) => (unlocked(b, S) - unlocked(a, S)) || (score(b) - score(a))).forEach(it => list.append(tile(it, S, x => {
-        if (x.cat === "color") O.color = x.id; else O[x.cat] = O[x.cat] === x.id ? null : x.id;
+        if (x.cat === "color" || x.cat === "pose") O[x.cat] = x.id; else O[x.cat] = O[x.cat] === x.id ? null : x.id;
         lsSet(NEW_KEY, (lsGet(NEW_KEY, []) || []).filter(id => id !== x.id));
         save(); drawRight();
       })));
@@ -203,9 +203,9 @@ VIEWS.dress = root => {
   };
   stage.rnd.onclick = () => {
     const own = D.ITEMS.filter(it => unlocked(it, S));
-    ["hat", "glasses", "mous", "top", "pants", "shoes", "hand", "badge", "color"].forEach(k => {
+    ["pose", "hat", "glasses", "mous", "top", "pants", "shoes", "hand", "badge", "color"].forEach(k => {
       const pool = own.filter(it => it.cat === k);
-      O[k] = pool.length && (k === "color" || Math.random() < 0.75) ? pool[Math.floor(Math.random() * pool.length)].id : (k === "color" ? "co_red" : null);
+      O[k] = pool.length && (k === "color" || k === "pose" || Math.random() < 0.75) ? pool[Math.floor(Math.random() * pool.length)].id : (k === "color" ? "co_red" : null);
     });
     save(); drawRight();
   };

@@ -25,8 +25,31 @@ const TX = (x, y, s, txt, fill, w) => '<text x="' + x + '" y="' + y + '" font-si
 const EMO = (x, y, s, e) => '<text x="' + x + '" y="' + y + '" font-size="' + s + '" text-anchor="middle" dominant-baseline="central">' + e + "</text>";
 
 /* ---------------- Membres ---------------- */
-const ARM_L = "M40 126Q24 138 16 164", ARM_R = "M160 126Q176 138 184 164";
-const LEG_L = "M88 160Q86 196 86 222", LEG_R = "M112 160Q114 196 114 222";
+/* ---------------- Poses ----------------
+   Chaque membre = courbe quadratique [départ, coude/genou, main/pied]. Les manches, pantalons,
+   chaussures et objets tenus suivent ces courbes : tous les vêtements s'adaptent à chaque pose.
+   hl / hr : forme des mains (fist, thumb, open, hold). front : bras dessinés devant le cœur. */
+const POSES = {
+  thumb: { armL: [[40, 128], [14, 136], [22, 154]], armR: [[160, 124], [192, 138], [186, 106]], legL: [[88, 160], [84, 194], [80, 223]], legR: [[112, 160], [116, 194], [120, 223]], hl: "hold", hr: "thumb", tilt: -2 },
+  wave: { armL: [[40, 128], [20, 150], [22, 164]], armR: [[160, 124], [190, 114], [182, 70]], legL: [[88, 160], [86, 196], [86, 223]], legR: [[112, 160], [114, 196], [114, 223]], hl: "hold", hr: "open", tilt: 3 },
+  victory: { armL: [[42, 122], [16, 100], [20, 62]], armR: [[158, 122], [184, 100], [180, 62]], legL: [[88, 160], [80, 194], [74, 223]], legR: [[112, 160], [120, 194], [126, 223]], hl: "hold", hr: "fist", tilt: 0 },
+  muscle: { armL: [[40, 126], [0, 134], [18, 96]], armR: [[160, 126], [200, 134], [182, 96]], legL: [[88, 160], [82, 194], [78, 223]], legR: [[112, 160], [118, 194], [122, 223]], hl: "hold", hr: "fist", tilt: 0, bulge: true },
+  run: { armL: [[40, 126], [16, 112], [34, 100]], armR: [[160, 128], [184, 154], [194, 138]], legL: [[88, 160], [64, 180], [66, 214]], legR: [[112, 160], [128, 196], [146, 206]], hl: "hold", hr: "fist", tilt: 8 },
+  hero: { armL: [[44, 132], [20, 150], [52, 162]], armR: [[156, 132], [180, 150], [148, 162]], legL: [[88, 160], [78, 194], [72, 224]], legR: [[112, 160], [122, 194], [128, 224]], hl: "fist", hr: "fist", tilt: 0, front: true, noHold: true },
+  love: { armL: [[44, 118], [4, 70], [92, 34]], armR: [[156, 118], [196, 70], [108, 34]], legL: [[88, 160], [86, 196], [86, 223]], legR: [[112, 160], [114, 196], [114, 223]], hl: "fist", hr: "fist", tilt: 0, noHold: true, heart: true }
+};
+const qpt = (c, t) => { const [a, b, e] = c, u = 1 - t; return [u * u * a[0] + 2 * u * t * b[0] + t * t * e[0], u * u * a[1] + 2 * u * t * b[1] + t * t * e[1]]; };
+const qd = c => "M" + c[0].map(f1).join(" ") + "Q" + c[1].map(f1).join(" ") + " " + c[2].map(f1).join(" ");
+// Début de la courbe jusqu'à t (pour une manche courte ou un short)
+const qpart = (c, t) => { const [a, b] = c, m = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; return [a, m, qpt(c, t)]; };
+function hand(x, y, kind, side) {
+  let g = "";
+  if (kind === "thumb") g += P("M" + f1(x - 4) + " " + f1(y - 5) + " Q" + f1(x - 7) + " " + f1(y - 21) + " " + f1(x) + " " + f1(y - 24) + " Q" + f1(x + 6) + " " + f1(y - 23) + " " + f1(x + 4) + " " + f1(y - 5), "#fff", 2.4);
+  if (kind === "open") g += [-9, -3, 3, 9].map(d => E(f1(x + d * 0.9), f1(y - 9 + Math.abs(d) * 0.35), 2.8, 5.5, "#fff", 2)).join("");
+  g += C(f1(x), f1(y), 8.5, "#fff", 2.5);
+  if (kind === "thumb" || kind === "fist") g += P("M" + f1(x - 4) + " " + f1(y - 1) + " h8 M" + f1(x - 4) + " " + f1(y + 3) + " h8", "none", 0, ' stroke="' + OUT + '" stroke-width="1.3"');
+  return g;
+}
 function limb(d, dark) { return P(d, "none", 0, ' stroke="' + OUT + '" stroke-width="9" stroke-linecap="round"') + P(d, "none", 0, ' stroke="' + dark + '" stroke-width="5" stroke-linecap="round"'); }
 
 /* ---------------- Chapeaux (repère 100 × 40, posé sur le haut du cœur) ---------------- */
@@ -94,10 +117,12 @@ const MOUS = {
 
 /* ---------------- Hauts (dans le cœur, sous le visage) ---------------- */
 // Zone du torse : tout le cœur sous y = 136. Les manches couvrent le haut des bras.
-function sleeves(col, len) {
-  const l = len || 1;
-  return P("M40 126Q" + f1(40 - 14 * l) + " " + f1(126 + 9 * l) + " " + f1(40 - 18 * l) + " " + f1(126 + 22 * l), "none", 0, ' stroke="' + OUT + '" stroke-width="17" stroke-linecap="round"') + P("M40 126Q" + f1(40 - 14 * l) + " " + f1(126 + 9 * l) + " " + f1(40 - 18 * l) + " " + f1(126 + 22 * l), "none", 0, ' stroke="' + col + '" stroke-width="12" stroke-linecap="round"') +
-    P("M160 126Q" + f1(160 + 14 * l) + " " + f1(126 + 9 * l) + " " + f1(160 + 18 * l) + " " + f1(126 + 22 * l), "none", 0, ' stroke="' + OUT + '" stroke-width="17" stroke-linecap="round"') + P("M160 126Q" + f1(160 + 14 * l) + " " + f1(126 + 9 * l) + " " + f1(160 + 18 * l) + " " + f1(126 + 22 * l), "none", 0, ' stroke="' + col + '" stroke-width="12" stroke-linecap="round"');
+// Les manches suivent les bras de la pose (len : 0.45 = manche courte, 1 = manche longue)
+function sleeves(col, len, stripe) { return { col, len: Math.min(0.92, (len || 1) * 0.62), stripe }; }
+function drawSleeves(sl, pose) {
+  return [pose.armL, pose.armR].map(c => { const d = qd(qpart(c, sl.len));
+    return P(d, "none", 0, ' stroke="' + OUT + '" stroke-width="17" stroke-linecap="round"') + P(d, "none", 0, ' stroke="' + sl.col + '" stroke-width="12" stroke-linecap="round"') +
+      (sl.stripe ? P(d, "none", 0, ' stroke="' + sl.stripe + '" stroke-width="12" stroke-dasharray="2.5 4"') : ""); }).join("");
 }
 const TORSO_Y = 139;
 // Chaque haut : { body: dessin dans le torse (découpé au cœur), sl: manches, back: derrière le corps, over: par-dessus tout }
@@ -110,7 +135,7 @@ const TOPS = {
   shirt: { body: R(0, TORSO_Y, 200, 60, "#a5d8ff") + P("M100 " + TORSO_Y + " V180", "none", 0, ' stroke="#4dabf7" stroke-width="2"') + [148, 156, 164].map(y => C(103, y, 1.8, "#fff", 1)).join("") + P("M80 " + TORSO_Y + " L100 144 L88 150 Z M120 " + TORSO_Y + " L100 144 L112 150 Z", "#fff", 2), sl: sleeves("#a5d8ff", 1.05), line: true },
   suit: { body: R(0, TORSO_Y, 200, 60, "#212529") + P("M84 " + TORSO_Y + " L100 170 L116 " + TORSO_Y + " Z", "#fff") + P("M96 140 L104 140 L102 146 L106 166 L100 172 L94 166 L98 146 Z", "#c92a2a", 1.2) + P("M84 " + TORSO_Y + " L100 170 M116 " + TORSO_Y + " L100 170", "none", 0, ' stroke="#495057" stroke-width="2.5"'), sl: sleeves("#212529", 1.05), line: true },
   tux: { body: R(0, TORSO_Y, 200, 60, "#1b1d26") + P("M86 " + TORSO_Y + " L100 172 L114 " + TORSO_Y + " Z", "#fff") + P("M90 140 L100 144 L110 140 L110 148 L100 144 L90 148 Z", "#1b1d26", 1) + C(100, 156, 1.6, "#1b1d26") + C(100, 163, 1.6, "#1b1d26"), sl: sleeves("#1b1d26", 1.05), line: true },
-  breton: { body: R(0, TORSO_Y, 200, 60, "#fff") + [140, 148, 156, 164, 172].map(y => R(0, y, 200, 4, "#1c3d8f")).join(""), sl: sleeves("#fff", 0.75) + P("M30 141 L36 136 M170 141 L164 136", "none", 0, ' stroke="#1c3d8f" stroke-width="3"'), line: true },
+  breton: { body: R(0, TORSO_Y, 200, 60, "#fff") + [140, 148, 156, 164, 172].map(y => R(0, y, 200, 4, "#1c3d8f")).join(""), sl: sleeves("#fff", 0.75, "#1c3d8f"), line: true },
   foot: { body: R(0, TORSO_Y, 200, 60, "#1c3d8f") + R(0, TORSO_Y, 200, 4, "#fff") + TX(100, 166, 20, "10", "#fff", 900), sl: sleeves("#1c3d8f", 0.75), line: true },
   hoodie: { body: R(0, TORSO_Y, 200, 60, "#868e96") + P("M76 " + TORSO_Y + " Q100 156 124 " + TORSO_Y, "#6c757d", 2) + P("M94 146 V158 M106 146 V158", "none", 0, ' stroke="#f8f9fa" stroke-width="2"') + R(82, 160, 36, 10, "#6c757d", 1.5, 4), sl: sleeves("#868e96", 1.1), back: P("M44 128 Q30 112 48 106 L56 126 Z M156 128 Q170 112 152 106 L144 126 Z", "#868e96", 2.5), line: true },
   tank: { body: R(0, TORSO_Y, 200, 60, "#f76707") + TX(100, 162, 13, "★", "#fff"), line: true },
@@ -127,21 +152,30 @@ const TOPS = {
 };
 
 /* ---------------- Pantalons (sur les jambes, sous le cœur) ---------------- */
-function legs(col, len, extra, sw) {
-  const L = len || 1, y2 = f1(160 + 60 * L), w = sw || 15;
-  const d = "M88 160Q87 " + f1(160 + 34 * L) + " 86 " + y2 + " M112 160Q113 " + f1(160 + 34 * L) + " 114 " + y2;
-  return P(d, "none", 0, ' stroke="' + OUT + '" stroke-width="' + (w + 5) + '" stroke-linecap="butt"') + P("M80 158 H120 V172 H80 Z", OUT) + P(d, "none", 0, ' stroke="' + col + '" stroke-width="' + w + '" stroke-linecap="butt"') + P("M82.5 158 H117.5 V172 H82.5 Z", col) + (extra || "");
+// Les jambes du pantalon suivent celles de la pose. deco : seam (couture), side (bande), crease (pli), dots (pois), bands (rayures)
+function legs(col, len, deco, sw) { return { col, len: len || 1, deco, sw: sw || 15 }; }
+function drawLegs(pt, pose) {
+  const parts = [pose.legL, pose.legR].map(c => qpart(c, pt.len)), d = parts.map(qd).join(" ");
+  let g = P(d, "none", 0, ' stroke="' + OUT + '" stroke-width="' + (pt.sw + 5) + '" stroke-linecap="butt"') + P("M80 158 H120 V172 H80 Z", OUT) +
+    P(d, "none", 0, ' stroke="' + pt.col + '" stroke-width="' + pt.sw + '" stroke-linecap="butt"') + P("M82.5 158 H117.5 V172 H82.5 Z", pt.col);
+  const dd = parts.map(c => qd(qpart([qpt(c, 0.22), c[1], c[2]], 0.95))).join(" ");
+  if (pt.deco === "seam") g += P(dd, "none", 0, ' stroke="#91a7ff" stroke-width="1.2" stroke-dasharray="3 2"');
+  if (pt.deco === "side") g += P(dd, "none", 0, ' stroke="#fff" stroke-width="2.2"');
+  if (pt.deco === "crease") g += P(dd, "none", 0, ' stroke="#495057" stroke-width="1.5"');
+  if (pt.deco === "dots") g += P(d, "none", 0, ' stroke="#fff3bf" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.1 9"');
+  if (pt.deco === "bands") g += P(d, "none", 0, ' stroke="#c92a2a" stroke-width="' + pt.sw + '" stroke-dasharray="4 6"');
+  return g;
 }
 const PANTS = {
-  jeans: legs("#3b5bdb", 1, P("M88 176 V218 M112 176 V218", "none", 0, ' stroke="#91a7ff" stroke-width="1.2" stroke-dasharray="3 2"')),
+  jeans: legs("#3b5bdb", 1, "seam"),
   black: legs("#25262b", 1),
   shorts: legs("#e8590c", 0.45),
-  jog: legs("#868e96", 1, P("M81 166 L80 218 M119 166 L120 218", "none", 0, ' stroke="#fff" stroke-width="2"')),
-  suit: legs("#212529", 1, P("M87 172 V218 M113 172 V218", "none", 0, ' stroke="#495057" stroke-width="1.5"')),
+  jog: legs("#868e96", 1, "side"),
+  suit: legs("#212529", 1, "crease"),
   white: legs("#f1f3f5", 1),
-  bermuda: legs("#20c997", 0.6, [[86, 180], [112, 186], [88, 192], [114, 174]].map(([x, y]) => C(x, y, 2.5, "#fff3bf")).join("")),
-  pirate: legs("#f8f9fa", 0.85, [170, 180, 190, 200, 210].map(y => P("M78 " + y + " H96 M104 " + y + " H122", "none", 0, ' stroke="#c92a2a" stroke-width="4"')).join("")),
-  legging: legs("#e64980", 1, "", 12),
+  bermuda: legs("#20c997", 0.6, "dots"),
+  pirate: legs("#f8f9fa", 0.85, "bands"),
+  legging: legs("#e64980", 1, null, 12),
   red: legs("#c92a2a", 1),
   kilt: P("M74 158 H126 L132 196 H68 Z", "#2b8a3e", 2.5) + [80, 92, 104, 116].map(x => P("M" + x + " 158 L" + (x - 2) + " 196", "none", 0, ' stroke="#c92a2a" stroke-width="2.5"')).join("") + P("M70 172 H130 M69 184 H131", "none", 0, ' stroke="#ffd43b" stroke-width="2"'),
   skirt: P("M78 158 H122 L136 194 Q100 202 64 194 Z", "#4263eb", 2.5) + P("M88 160 L82 196 M100 160 V199 M112 160 L118 196", "none", 0, ' stroke="#364fc7" stroke-width="1.5"'),
@@ -296,6 +330,14 @@ const ITEMS = [
   ["sh_astro", "shoes", "Bottes lunaires", "Moon boots", "astro", ["streak", 60]],
   ["sh_gold", "shoes", "Baskets en or", "Golden trainers", "gold", ["eq", 50]],
   // Couleur du cœur
+  // Poses
+  ["po_thumb", "pose", "Pouce levé", "Thumbs up", "thumb", ["free"]],
+  ["po_wave", "pose", "Coucou", "Hello wave", "wave", ["free"]],
+  ["po_victory", "pose", "Victoire", "Victory", "victory", ["eq", 1]],
+  ["po_muscle", "pose", "Gros muscles", "Big muscles", "muscle", ["move", 3]],
+  ["po_run", "pose", "En pleine course", "Running", "run", ["streak", 5]],
+  ["po_hero", "pose", "Super-héros", "Superhero", "hero", ["wins", 1]],
+  ["po_love", "pose", "Cœur avec les bras", "Heart arms", "love", ["eq", 10]],
   // Dans la main
   ["ha_bottle", "hand", "Gourde de sport", "Sports bottle", "bottle", ["free"]],
   ["ha_apple", "hand", "Pomme", "Apple", "apple", ["fl", 1]],
@@ -354,8 +396,8 @@ const ITEMS = [
   ["bd_cardio", "badge", "Cœur de champion", "Champion's heart", ["🫀", "#ff8787"], ["eq", 100]]
 ].map(([id, cat, fr, en, art, need]) => ({ id, cat, fr, en, art, need }));
 // Cadrage des vignettes : on zoome sur la partie du corps concernée
-const THUMB = { hand: "-10 84 64 116", hat: "16 -14 168 112", glasses: "44 70 112 64", mous: "50 84 100 76", top: "0 64 200 170", pants: "40 136 120 112", shoes: "52 192 96 54", badge: "72 128 56 56" };
-const CATS = [["sex", "🚻"], ["hat", "🎩"], ["glasses", "🕶️"], ["mous", "🥸"], ["top", "👕"], ["pants", "👖"], ["shoes", "👟"], ["hand", "🧴"], ["badge", "🏅"], ["color", "🎨"]];
+const THUMB = { pose: "0 20 200 200", hand: "-10 84 64 116", hat: "16 -14 168 112", glasses: "44 70 112 64", mous: "50 84 100 76", top: "0 64 200 170", pants: "40 136 120 112", shoes: "52 192 96 54", badge: "72 128 56 56" };
+const CATS = [["sex", "🚻"], ["pose", "🤸"], ["hat", "🎩"], ["glasses", "🕶️"], ["mous", "🥸"], ["top", "👕"], ["pants", "👖"], ["shoes", "👟"], ["hand", "🧴"], ["badge", "🏅"], ["color", "🎨"]];
 const byId = {}; ITEMS.forEach(x => { byId[x.id] = x; });
 
 /* ---------------- Dessin complet ---------------- */
@@ -366,6 +408,7 @@ function draw(o, size, opt) {
   const id = "sd" + (++uid), s = size || 160, f = o.sex === "f";
   const pal = BODY[art(o.color) || "red"] || BODY.red, dark = pal[2];
   const top = TOPS[art(o.top)], pants = PANTS[art(o.pants)], sh = SHOES[art(o.shoes)] || SHOES.sneakers;
+  const pose = POSES[opt.pose || art(o.pose) || "thumb"] || POSES.thumb;
   const fill = art(o.color) === "rainbow"
     ? '<linearGradient id="g' + id + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff6b6b"/><stop offset=".25" stop-color="#ffd43b"/><stop offset=".5" stop-color="#69db7c"/><stop offset=".75" stop-color="#4dabf7"/><stop offset="1" stop-color="#9775fa"/></linearGradient>'
     : '<linearGradient id="g' + id + '" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="' + pal[0] + '"/><stop offset="1" stop-color="' + pal[1] + '"/></linearGradient>';
@@ -376,21 +419,28 @@ function draw(o, size, opt) {
   if (f) g += P("M48 66 Q20 96 26 150 Q30 186 50 200 Q44 170 52 140 Z M152 66 Q180 96 174 150 Q170 186 150 200 Q156 170 148 140 Z", "#ffd43b", 2.5) +
     P("M38 110 Q34 150 46 186 M162 110 Q166 150 154 186", "none", 0, ' stroke="#f0b400" stroke-width="2" stroke-linecap="round"');
   if (top && top.back) g += top.back;
-  // Jambes, pantalon, chaussures
-  g += limb(LEG_L, dark) + limb(LEG_R, dark);
-  if (pants) g += pants;
-  g += sh;
+  // Jambes, pantalon, chaussures (les chaussures suivent les pieds de la pose)
+  g += limb(qd(pose.legL), dark) + limb(qd(pose.legR), dark);
+  if (pants) g += typeof pants === "string" ? pants : drawLegs(pants, pose);
+  const fl = pose.legL[2], fr = pose.legR[2];
+  g += '<g transform="translate(' + f1(fl[0] - 86) + " " + f1(fl[1] - 222) + ')"><g clip-path="url(#l' + id + ')">' + sh + "</g></g>" +
+    '<g transform="translate(' + f1(fr[0] - 114) + " " + f1(fr[1] - 222) + ')"><g clip-path="url(#r' + id + ')">' + sh + "</g></g>";
   if (top && top.skirt) g += top.skirt;
-  // Bras + gants blancs
-  g += limb(ARM_L, dark) + limb(ARM_R, dark);
-  if (top && top.sl) g += top.sl;
-  const hd = HAND[art(o.hand)]; if (hd) g += hd;
-  // Main gauche qui tient l'objet, main droite qui lève le pouce (comme sur le dessin d'origine)
-  g += C(16, 166, 8.5, "#fff", 2.5) + P("M183 160 Q181 148 186 146 Q190 147 189 158", "#fff", 2.2) + C(184, 166, 8.5, "#fff", 2.5) + P("M180 162 h7 M180 167 h7", "none", 0, ' stroke="' + OUT + '" stroke-width="1.4"');
+  // Bras, manches, objet tenu et gants
+  const hl = pose.armL[2], hr = pose.armR[2];
+  let arms = limb(qd(pose.armL), dark) + limb(qd(pose.armR), dark);
+  if (pose.bulge) arms += [pose.armL, pose.armR].map(c => { const m = qpt(c, 0.45); return C(f1(m[0]), f1(m[1] - 4), 7, dark, 2.5); }).join("");
+  if (top && top.sl) arms += typeof top.sl === "string" ? top.sl : drawSleeves(top.sl, pose);
+  const hd = HAND[art(o.hand)];
+  if (hd && !pose.noHold) arms += '<g transform="translate(' + f1(hl[0] - 16) + " " + f1(hl[1] - 166) + ')">' + hd + "</g>";
+  arms += hand(hl[0], hl[1], hd && !pose.noHold ? "hold" : pose.hl === "hold" ? "fist" : pose.hl, -1) + hand(hr[0], hr[1], pose.hr, 1);
+  if (pose.heart) arms += '<path transform="translate(88 6) scale(.2)" d="' + HEART + '" fill="#ff6b8a" stroke="' + OUT + '" stroke-width="10"/>';
+  if (!pose.front) g += arms;
   // Le cœur
   g += '<path transform="' + HT + '" d="' + HEART + '" fill="url(#g' + id + ')"/>';
   if (top) g += '<g clip-path="url(#c' + id + ')">' + top.body + "</g>";
   g += '<path transform="' + HT + '" d="' + HEART + '" fill="none" stroke="' + OUT + '" stroke-width="' + f1(3.4 / 1.3) + '"/>';
+  if (pose.front) g += arms;
   // Reflet
   g += E(60, 72, 13, 7.5, "#fff", 0, ' opacity=".45" transform="rotate(-28 60 72)"');
   // Visage
@@ -413,12 +463,14 @@ function draw(o, size, opt) {
   const bd = art(o.badge); if (bd && top) g += badge(bd[0], bd[1]); else if (bd) g += badge(bd[0], bd[1]);
   const hat = HATS[art(o.hat)]; if (hat) g += '<g transform="' + HAT_T + '">' + hat + "</g>";
   if (opt.extra) g += opt.extra;
+  if (pose.tilt) g = E(100, 238, 46, 6, "#000", 0, ' opacity=".13"') + '<g transform="rotate(' + pose.tilt + ' 100 236)">' + g.replace(E(100, 238, 46, 6, "#000", 0, ' opacity=".13"'), "") + "</g>";
   const vb = (opt.vb || "0 -14 200 262").split(" ").map(Number);
   return '<svg class="sovee-dress" width="' + s + '" height="' + Math.round(s * vb[3] / vb[2]) + '" viewBox="' + vb.join(" ") + '" aria-hidden="true"><defs>' + fill +
-    '<clipPath id="c' + id + '"><path transform="' + HT + '" d="' + HEART + '"/></clipPath></defs>' + g + "</svg>";
+    '<clipPath id="c' + id + '"><path transform="' + HT + '" d="' + HEART + '"/></clipPath>' +
+    '<clipPath id="l' + id + '"><rect x="-40" y="150" width="140" height="120"/></clipPath><clipPath id="r' + id + '"><rect x="100" y="150" width="140" height="120"/></clipPath></defs>' + g + "</svg>";
 }
 // Tenue de base : la tenue de sport du dessin d'origine (bandeau, lunettes de soleil, gourde, baskets blanches)
-const BASE = { sex: "m", hat: "hat_headband", glasses: "gl_sun", mous: null, top: null, pants: null, shoes: "sh_sneakers", hand: "ha_bottle", badge: null, color: "co_red" };
+const BASE = { sex: "m", pose: "po_thumb", hat: "hat_headband", glasses: "gl_sun", mous: null, top: null, pants: null, shoes: "sh_sneakers", hand: "ha_bottle", badge: null, color: "co_red" };
 // Sovée homme roi / Sovée femme reine (pour les jeux)
 const king = (size, extra) => draw(Object.assign({ sex: "m", hat: "hat_crown", top: "top_suit", pants: "pa_suit", shoes: "sh_black" }, extra || {}), size);
 const queen = (size, extra) => draw(Object.assign({ sex: "f", hat: "hat_crown", top: "top_gala", shoes: "sh_heels" }, extra || {}), size);
@@ -428,5 +480,5 @@ function current(size, opt) {
   try { o = (JSON.parse(localStorage.getItem("sc-settings") || "{}") || {}).sovee || BASE; } catch (e) { o = BASE; }
   return draw(window.__soveeOutfit || o, size, opt);
 }
-window.SoveeDress = { draw, king, queen, current, ITEMS, CATS, THUMB, BASE, byId, HEART };
+window.SoveeDress = { POSES, draw, king, queen, current, ITEMS, CATS, THUMB, BASE, byId, HEART };
 })();

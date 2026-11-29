@@ -2,4 +2,11 @@
     <string name="app_name">Sovée</string>
     <string name="widget_scan">Scanner</string>
     <string name="widget_desc">Scanne un produit en un clic</string>
+    <string name="widget_fill">Ouvre Sovée pour remplir ce widget</string>
+    <string name="wd_sovee">Sovée habillée, ta série de jours et tes objets</string>
+    <string name="wd_balance">Tes points du jour dans Manger équilibré</string>
+    <string name="wd_shop">Ta liste de courses</string>
+    <string name="wd_fridge">Les produits du frigo à manger bientôt</string>
+    <string name="wd_progress">Tes défis de la semaine</string>
+    <string name="wd_family">Ta grossesse semaine après semaine</string>
 </resources>

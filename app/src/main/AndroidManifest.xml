@@ -66,5 +66,41 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_scan_info" />
         </receiver>
+        <receiver android:name=".WidgetSovee" android:exported="true" android:label="Sovée : ma mascotte">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_sovee_info" />
+        </receiver>
+        <receiver android:name=".WidgetBalance" android:exported="true" android:label="Sovée : manger équilibré">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_balance_info" />
+        </receiver>
+        <receiver android:name=".WidgetShop" android:exported="true" android:label="Sovée : liste de courses">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_shop_info" />
+        </receiver>
+        <receiver android:name=".WidgetFridge" android:exported="true" android:label="Sovée : mon frigo">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_fridge_info" />
+        </receiver>
+        <receiver android:name=".WidgetProgress" android:exported="true" android:label="Sovée : défis">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_progress_info" />
+        </receiver>
+        <receiver android:name=".WidgetFamily" android:exported="true" android:label="Sovée : grossesse">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_family_info" />
+        </receiver>
     </application>
 </manifest>

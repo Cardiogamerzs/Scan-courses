@@ -590,6 +590,12 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        /** Contenu d'un widget de l'écran d'accueil du téléphone (voir SoveeWidgets.kt). */
+        @JavascriptInterface
+        fun setWidget(kind: String, json: String, png: String?) {
+            try { SoveeWidget.save(applicationContext, kind, json, png) } catch (e: Exception) { Log.w("Sovee", "widget $kind", e) }
+        }
+
         /** Luminosité au max + écran toujours allumé pendant l'affichage d'un code. */
         @JavascriptInterface
         fun setBright(on: Boolean) {

@@ -3,6 +3,7 @@
 const add = (lang, o) => Object.assign(window.I18N[lang], o);
 const pl = (n, s, p) => n + " " + (n > 1 ? p : s);
 add("fr", {
+  hw_newDay: "Nouvelle journée : coche tes repères !", hw_challenges: "défis réussis cette semaine", hw_phone: "Sur l'écran d'accueil du téléphone : appui long sur le fond d'écran, puis « Widgets », puis Sovée.",
   hw_edit: "Modifier", hw_done: "Terminé", hw_help: "Glisse une case pour la déplacer. Touche le bouton du bas pour changer sa taille.",
   hw_size: "Taille", hw_sz_s: "Petit", hw_sz_m: "Moyen", hw_sz_l: "Grand", hw_remove: "Retirer le widget",
   hw_addWidget: "Ajouter un widget", hw_addHelp: "Un widget montre un aperçu du module directement sur l'accueil.", hw_reset: "Disposition d'origine", hw_resetDone: "Accueil remis comme au début",
@@ -11,7 +12,7 @@ add("fr", {
   hw_scan: "Scanner un produit", hw_ingredients: "ingrédients", hw_healthEmpty: "Note ton poids ou ta tension.", hw_pregEmpty: "Indique la date du terme.",
   hw_born: "Bébé est là !", hw_sa: "SA", hw_daysLeft: d => "J-" + d + " avant le terme", hw_tri: n => n + (n === 1 ? "er" : "e") + " trimestre", hw_play: "Une petite partie ?",
   dr_title: "Personnalise Sovée", dr_sub: "Habille Sovée avec tes récompenses", dr_open: "Personnalise Sovée",
-  dr_random: "Au hasard", dr_reset: "Tenue de sport", dr_cat_hand: "En main", dr_new: "Nouveau !", dr_won: "Sovée a gagné :",
+  dr_random: "Au hasard", dr_reset: "Tenue de sport", dr_cat_hand: "En main", dr_cat_pose: "Poses", dr_new: "Nouveau !", dr_won: "Sovée a gagné :",
   dr_st_streak: "jours d'affilée", dr_st_days: "jours avec Sovée", dr_st_eq: "journées 17/17", dr_st_items: "objets",
   dr_cat_sex: "Sovée", dr_cat_hat: "Chapeaux", dr_cat_glasses: "Lunettes", dr_cat_mous: "Moustaches", dr_cat_top: "Hauts",
   dr_cat_pants: "Bas", dr_cat_shoes: "Chaussures", dr_cat_badge: "Badges", dr_cat_color: "Couleur",
@@ -30,6 +31,7 @@ add("fr", {
   dr_nd_level: (n, name) => "Niveau " + n + (name ? " (" + name + ")" : ""), dr_nd_badge: b => "Badge « " + b + " »", dr_nd_ach: a => "Succès « " + a + " »"
 });
 add("en", {
+  hw_newDay: "New day: tick your goals!", hw_challenges: "challenges won this week", hw_phone: "On your phone's home screen: long-press the wallpaper, then “Widgets”, then Sovée.",
   hw_edit: "Edit", hw_done: "Done", hw_help: "Drag a tile to move it. Tap the button at the bottom to change its size.",
   hw_size: "Size", hw_sz_s: "Small", hw_sz_m: "Medium", hw_sz_l: "Large", hw_remove: "Remove widget",
   hw_addWidget: "Add a widget", hw_addHelp: "A widget shows a preview of the module right on the home screen.", hw_reset: "Original layout", hw_resetDone: "Home screen reset",
@@ -38,7 +40,7 @@ add("en", {
   hw_scan: "Scan a product", hw_ingredients: "ingredients", hw_healthEmpty: "Log your weight or blood pressure.", hw_pregEmpty: "Enter your due date.",
   hw_born: "Baby is here!", hw_sa: "weeks", hw_daysLeft: d => d + " days to go", hw_tri: n => "Trimester " + n, hw_play: "Fancy a game?",
   dr_title: "Customise Sovée", dr_sub: "Dress Sovée with your rewards", dr_open: "Customise Sovée",
-  dr_random: "Random", dr_reset: "Sports outfit", dr_cat_hand: "In hand", dr_new: "New!", dr_won: "Sovée won:",
+  dr_random: "Random", dr_reset: "Sports outfit", dr_cat_hand: "In hand", dr_cat_pose: "Poses", dr_new: "New!", dr_won: "Sovée won:",
   dr_st_streak: "days in a row", dr_st_days: "days with Sovée", dr_st_eq: "17/17 days", dr_st_items: "items",
   dr_cat_sex: "Sovée", dr_cat_hat: "Hats", dr_cat_glasses: "Glasses", dr_cat_mous: "Moustaches", dr_cat_top: "Tops",
   dr_cat_pants: "Bottoms", dr_cat_shoes: "Shoes", dr_cat_badge: "Badges", dr_cat_color: "Colour",
@@ -58,7 +60,7 @@ add("en", {
 add("es", {
   hw_edit: "Editar", hw_done: "Listo", hw_addWidget: "Añadir un widget", hw_sz_s: "Pequeño", hw_sz_m: "Mediano", hw_sz_l: "Grande",
   dr_title: "Personaliza a Sovée", dr_sub: "Viste a Sovée con tus recompensas", dr_open: "Personaliza a Sovée",
-  dr_random: "Al azar", dr_reset: "Ropa de deporte", dr_cat_hand: "En la mano", dr_new: "¡Nuevo!", dr_won: "Sovée ha ganado:",
+  dr_random: "Al azar", dr_reset: "Ropa de deporte", dr_cat_hand: "En la mano", dr_cat_pose: "Poses", dr_new: "¡Nuevo!", dr_won: "Sovée ha ganado:",
   dr_st_streak: "días seguidos", dr_st_days: "días con Sovée", dr_st_eq: "días 17/17", dr_st_items: "objetos",
   dr_cat_hat: "Sombreros", dr_cat_glasses: "Gafas", dr_cat_mous: "Bigotes", dr_cat_top: "Camisetas", dr_cat_pants: "Pantalones",
   dr_cat_shoes: "Zapatos", dr_cat_badge: "Insignias", dr_cat_color: "Color", dr_male: "Sovée hombre", dr_female: "Sovée mujer",
