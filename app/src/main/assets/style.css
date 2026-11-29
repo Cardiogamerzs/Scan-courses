@@ -720,3 +720,13 @@ html.bigtext .btn,html.bigtext .seg button{min-height:48px}
 .wgpick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .wgpickbtn{border:0;background:none;padding:0;cursor:pointer;text-align:left;font:inherit;color:inherit;display:flex}
 .wgprev{flex:1;pointer-events:none;display:flex}.wgprev .widget{flex:1;min-height:140px}
+
+/* ===== Listes de produits et recettes : grandes vignettes façon historique ===== */
+.prow{gap:14px;padding:12px;border-radius:18px}
+.pimg{width:84px;height:84px;border-radius:16px;font-size:40px;padding:4px}
+.pmeta b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:16px;line-height:1.25}
+.pmeta small{font-size:13.5px;margin-top:2px}
+.pverd{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-top:6px}
+.pverd .ndot{width:13px;height:13px;flex:none}
+.pwhen{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;margin-top:4px}
+.cpcol .pimg{width:72px;height:72px}
