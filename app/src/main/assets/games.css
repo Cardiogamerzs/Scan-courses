@@ -296,3 +296,5 @@
 .hsbot{right:-14%;top:18%;transform:rotate(-55deg);transform-origin:50% 80%;animation:hsbot 1.6s ease-in-out infinite}
 .hsbot svg{width:auto!important;height:calc(var(--hs) * .5)!important}
 @keyframes hsbot{50%{transform:rotate(-75deg)}}
+.htload{display:flex;flex-direction:column;align-items:center;gap:10px;margin:auto;font-weight:600;color:var(--muted,#777)}
+.htload span{animation:slbob 1.2s ease-in-out infinite}

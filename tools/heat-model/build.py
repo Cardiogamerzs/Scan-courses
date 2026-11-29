@@ -5,7 +5,7 @@
 import csv, gzip, io, json, math, random, re, sys, unicodedata, urllib.request
 import numpy as np
 
-DIM, TOP_FT = 80, 250000
+DIM, TOP_FT = 128, 250000
 OUT = "app/src/main/assets/"
 
 def get(url):
@@ -69,12 +69,24 @@ for w in list(words) + list(fmap):
         f = lemfreq.get(w, (0,))[0] if w in idx else forms.get(w, ("", 0))[1]
         if not best or f > best[1]: plain[s] = (w, f)
 for s, (w, f) in plain.items(): fmap[s] = idx[w] if w in idx else fmap[w]
-# Mots mystères : des noms courants de tous les thèmes, du plus courant au plus rare
-random.seed(7)
-nouns = [w for w in words if lemfreq[w][1] == "NOM" and len(w) >= 4 and "-" not in w and "'" not in w]
-pool = nouns[60:2600]
-random.shuffle(pool)
-myst = sorted(pool[:200], key=lambda w: -lemfreq[w][0])
+# Mots mystères : des noms courants de tous les thèmes, du plus simple au plus difficile
+CURATED = """pomme chat soleil plage pain voiture neige chien fleur gâteau mer eau lit football piano lion pluie café école noël
+avion fromage forêt médecin montagne chocolat bateau lune cuisine trésor abeille hiver cœur pirate musique dragon volcan vacances fusée château
+anniversaire robot baleine désert surf boulanger orage cinéma pompier arc-en-ciel livre jardin téléphone chaussure guitare train vélo maison étoile cheval
+fraise citron tomate carotte soupe bonbon glace lait œuf poisson pizza crêpe bière vin miel sucre sel beurre confiture salade
+oiseau papillon serpent tortue requin dauphin singe éléphant girafe loup renard ours lapin souris cochon vache mouton poule canard grenouille
+hôpital maladie vaccin cerveau sang dent oreille main pied œil nez bouche ventre sommeil rêve fatigue santé sport course natation
+ordinateur écran internet clavier caméra photo radio télévision lampe électricité moteur machine outil marteau clé porte fenêtre toit escalier
+roi reine prince princesse chevalier épée bouclier guerre paix armée soldat bataille trésor carte boussole île océan tempête vague phare
+ami famille bébé mariage amour colère joie peur tristesse rire larme cadeau fête danse chanson concert théâtre peinture dessin sculpture
+école professeur cahier crayon examen bibliothèque histoire géographie mathématiques science laboratoire planète galaxie comète astronaute
+argent banque marché magasin prix travail bureau usine ferme tracteur blé farine moulin vigne village ville pays frontière voyage valise
+horloge temps minute matin soir nuit printemps été automne calendrier
+""".split()
+myst, seen = [], set()
+for w in CURATED:
+    if w in idx and w not in seen: myst.append(w); seen.add(w)
+print("Mystères absents du vocabulaire :", [w for w in CURATED if w not in idx])
 js = "// Modèle de Chaud'mot (généré par tools/heat-model/build.py).\n// Vecteurs : fastText cc.fr.300 (CC BY-SA 3.0, Facebook AI Research), réduits par ACP. Dictionnaire : Lexique 3.83 (CC BY-SA 4.0).\n"
 js += "window.SoveeHeatModel = " + json.dumps({"dim": DIM, "words": "|".join(words), "forms": "|".join(k + ":" + str(v) for k, v in fmap.items()), "mystery": myst}, ensure_ascii=False, separators=(",", ":")) + ";\n"
 open(OUT + "games-heat-model.js", "w", encoding="utf-8").write(js)
