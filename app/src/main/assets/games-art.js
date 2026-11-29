@@ -111,22 +111,52 @@ function token(side, size) {
 }
 
 // Pièces d'échecs : tour, fou, cavalier et pion classiques (blancs / noirs) ; roi et reine = Sovée ou les pirates
+// Pièces d'échecs classiques dessinées en vectoriel : volume par dégradé, liseré clair et ombre douce au sol.
+// Les rois et les reines sont des Sovée (blancs) et des cœurs pirates (noirs), posés sur le même socle.
 function piece(type, side, size, opt) {
-  const s = size || 40, w = side === "w";
-  const fill = w ? "#fbfbf8" : "#34353d", stroke = w ? "#2a2a2a" : "#0d0d10", hi = w ? "#d9d9d2" : "#6a6c78";
-  if (type === "k" || type === "q") return hero({ pirate: !w, gender: type === "q" ? "f" : "m", crown: true, glasses: w && type === "k", legs: false, arms: "none", size: s, pink: !!(opt && opt.pink) });
-  const base = '<path d="M10 40h26a2 2 0 0 0 2 -2v-1.5a2 2 0 0 0 -2 -2H10a2 2 0 0 0 -2 2V38a2 2 0 0 0 2 2z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2"/>';
-  let p = "";
+  const s = size || 40, w = side === "w", id = w ? "pw" : "pb";
+  const line = w ? "#3b3a36" : "#0b0b0e", lw = 1.6;
+  const grad = '<defs><linearGradient id="' + id + 'g" x1="0" y1="0" x2="1" y2="0.25">' +
+    (w ? '<stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#f4f0e8"/><stop offset="1" stop-color="#c9c1b2"/>'
+       : '<stop offset="0" stop-color="#7a7d8a"/><stop offset=".45" stop-color="#3d3f49"/><stop offset="1" stop-color="#141519"/>') +
+    '</linearGradient></defs>';
+  const F = 'fill="url(#' + id + 'g)" stroke="' + line + '" stroke-width="' + lw + '" stroke-linejoin="round"';
+  const hl = (d) => '<path d="' + d + '" fill="none" stroke="' + (w ? "#ffffff" : "#9a9dab") + '" stroke-width="1.4" stroke-linecap="round" opacity="' + (w ? ".9" : ".55") + '"/>';
+  const shadow = '<ellipse cx="24" cy="44.2" rx="13.5" ry="2.2" fill="#000" opacity=".22"/>';
+  // Socle commun : plateau + bague
+  const base = '<path d="M10.5 43h27a1.5 1.5 0 0 0 1.5 -1.5v-1.6a2.4 2.4 0 0 0 -2.4 -2.4H11.4A2.4 2.4 0 0 0 9 39.9v1.6A1.5 1.5 0 0 0 10.5 43z" ' + F + '/>' +
+    '<path d="M13 37.5h22l-1 -3H14z" ' + F + '/>' + hl("M12 40h6");
+  let body = "";
   if (type === "p") {
-    p = '<path d="M14 34.5c0 -5 3 -8 6 -9.5c-2 -1.6 -3 -3.6 -3 -6c0 -3.2 2.6 -5.8 5.5 -5.8s5.5 2.6 5.5 5.8c0 2.4 -1 4.4 -3 6c3 1.5 6 4.5 6 9.5z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2" stroke-linejoin="round"/><path d="M18.5 29.5c1.5 -1.5 3 -2 4 -2" stroke="' + hi + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>' + base;
+    body = '<path d="M15.5 34.5C17.5 30 19.8 26.5 20.6 22h6.8c0.8 4.5 3.1 8 5.1 12.5z" ' + F + '/>' +
+      '<ellipse cx="24" cy="21.5" rx="7" ry="2" ' + F + '/>' +
+      '<circle cx="24" cy="13.5" r="6.2" ' + F + '/>' + hl("M20.8 11.2a3.6 3.6 0 0 1 2.4 -2.2") + hl("M19.2 31.5c1 -2.5 2 -4.5 2.6 -7");
   } else if (type === "r") {
-    p = '<path d="M13 34.5l1.5 -16h17l1.5 16z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2" stroke-linejoin="round"/><path d="M11.5 18.5v-7h4.5v3h3.5v-3h7v3h3.5v-3h4.5v7z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2" stroke-linejoin="round"/><path d="M16 22h14M15.5 31h15" stroke="' + hi + '" stroke-width="1.6"/>' + base;
+    body = '<path d="M15.5 34.5l1.8 -14.5h13.4l1.8 14.5z" ' + F + '/>' +
+      '<path d="M14.5 20.5h19v-2.6h-19z" ' + F + '/>' +
+      '<path d="M13.5 18V9.5h4.3v3h3.6v-3h5.2v3h3.6v-3h4.3V18z" ' + F + '/>' +
+      hl("M19.2 31.5l1.1 -9.5") + hl("M15.5 11v5");
   } else if (type === "b") {
-    p = '<path d="M15 34.5c-1 -3 0 -5 2 -6.5c-3.5 -3 -4 -8 -0.5 -12.5c2 -2.5 4 -4.3 6 -5.5c2 1.2 4 3 6 5.5c3.5 4.5 3 9.5 -0.5 12.5c2 1.5 3 3.5 2 6.5z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2" stroke-linejoin="round"/><circle cx="23" cy="8" r="2.6" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2"/><path d="M24.5 14.5l-4 6M17.5 28h11" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round"/>' + base;
+    body = '<path d="M16.5 34.5C18.5 30.5 20.7 27.5 21.3 24.5h5.4c0.6 3 2.8 6 4.8 10z" ' + F + '/>' +
+      '<ellipse cx="24" cy="24" rx="6.6" ry="1.9" ' + F + '/>' +
+      '<path d="M24 6.8C29.5 10 32 15.5 30.4 20.2c-0.6 1.8 -2.8 2.3 -6.4 2.3s-5.8 -0.5 -6.4 -2.3C16 15.5 18.5 10 24 6.8z" ' + F + '/>' +
+      '<path d="M26.6 11.5l-4.2 6" stroke="' + line + '" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<circle cx="24" cy="5.2" r="2.3" ' + F + '/>' + hl("M19.4 18.5c-0.8 -3 0.4 -6.2 2.8 -8.4") + hl("M19.8 31.5c1 -2 1.8 -4 2.2 -6");
   } else if (type === "n") {
-    p = '<path d="M13.5 34.5c-0.5 -6 2.5 -10 6.5 -13l-5 1.5c-2 0.6 -3.5 -0.5 -4 -2l-0.5 -1.5c-0.4 -1.3 0 -2.4 1 -3.2l7 -6.3l-0.5 -3.5l3 2c7 0 12 5 12 14c0 4.5 -1 8.5 -1.5 12z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2" stroke-linejoin="round"/><circle cx="18.5" cy="14" r="1.6" fill="' + stroke + '"/><path d="M27 12c3 3 4.5 8 4 14" stroke="' + hi + '" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M12.5 19.3l1.3 -0.4" stroke="' + stroke + '" stroke-width="1.6"/>' + base;
+    body = '<path d="M15.5 34.5c-0.3 -5.2 2.2 -8.6 6 -11.6c-2.6 0.9 -5.6 1.9 -7.8 2.5c-1.9 0.5 -3.6 -1 -3.2 -3c0.3 -1.6 1.5 -2.9 3 -4.4c2.6 -2.6 4.4 -5.6 7.4 -7.6l0.3 -3.6l2.8 2.6c6.8 0.2 10.6 6.2 10.6 13.6c0 4.8 -0.9 8.6 -1.6 11.5z" ' + F + '/>' +
+      '<path d="M25.8 9.2c3.8 2.6 5.8 7.2 5.6 13.6c-0.1 4 -0.7 7.6 -1.3 11.2" fill="none" stroke="' + line + '" stroke-width="1" opacity=".35"/>' +
+      '<ellipse cx="19.6" cy="13.6" rx="1.5" ry="1.1" fill="' + line + '"/>' +
+      '<circle cx="12.6" cy="21.6" r="0.9" fill="' + line + '"/>' +
+      '<path d="M21.5 22.9c1.2 -0.6 2.2 -1.4 2.8 -2.4" fill="none" stroke="' + line + '" stroke-width="1.2" stroke-linecap="round"/>' +
+      hl("M14.2 17.8c1.8 -2 3.6 -4.2 5.6 -6.2") + hl("M18.6 32c0.2 -3 1.4 -5.4 3.4 -7.4");
+  } else {
+    // Roi / reine : Sovée (ou le pirate) debout sur le socle
+    let hr = hero({ pirate: !w, gender: type === "q" ? "f" : "m", crown: true, glasses: w && type === "k", legs: false, arms: "none", size: 38, pink: !!(opt && opt.pink) });
+    const hh = +((hr.match(/height="([\d.]+)"/) || [])[1] || 34);
+    hr = hr.replace("<svg ", '<svg x="5" y="' + (35.5 - hh).toFixed(1) + '" ');
+    body = '<path d="M14.5 34.5h19l-1.6 -3.2H16.1z" ' + F + '/>' + hr;
   }
-  return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 46 46" aria-hidden="true">' + p + "</svg>";
+  return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 48 48" aria-hidden="true">' + grad + shadow + base + body + "</svg>";
 }
 
 // Le coffre (fermé / ouvert avec la bouteille d'eau de Sovée)
