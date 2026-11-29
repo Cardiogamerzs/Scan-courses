@@ -7,16 +7,17 @@ SG.text({
   cw_title: "Mots croisés", cw_sub: "Aide Sovée à trouver sa bouteille d'eau", cw_across: "Horizontal", cw_down: "Vertical",
   cw_start: "Ma bouteille d'eau est dans ce coffre ! Remplis la grille pour l'ouvrir 🙏", cw_good: ["Bien vu !", "Encore un mot 💪", "On se rapproche du coffre !", "Je sens l'eau fraîche 💧", "Génial !"],
   cw_bad: "Hmm, ce mot n'est pas bon 🤔", cw_found: "Ma bouteille ! Merci, je meurs de soif 💧😄", cw_win: "Coffre ouvert : Sovée a retrouvé sa bouteille d'eau !",
-  cw_letter: "Une lettre", cw_word: "Tout le mot", cw_sizeE: "6 mots, premières lettres données", cw_sizeM: "9 mots", cw_sizeH: "13 mots, plus long"
+  cw_letter: "Une lettre", cw_word: "Tout le mot", cw_theme: "Thème", cw_map: "Le chemin des mots", cw_mapBtn: "Carte des niveaux", cw_next: "Grille réussie ! En route vers la suivante…", cw_all: "Les 30 grilles de ce thème sont finies, champion ! 🏆"
 }, {
   cw_title: "Crossword", cw_sub: "Help Sovée find his water bottle", cw_across: "Across", cw_down: "Down",
   cw_start: "My water bottle is in this chest! Fill the grid to open it 🙏", cw_good: ["Nice!", "One more word 💪", "Getting closer to the chest!", "I can smell fresh water 💧", "Brilliant!"],
   cw_bad: "Hmm, that word isn't right 🤔", cw_found: "My bottle! Thanks, I'm so thirsty 💧😄", cw_win: "Chest open: Sovée found his water bottle!",
-  cw_letter: "A letter", cw_word: "Whole word", cw_sizeE: "6 words, first letters given", cw_sizeM: "9 words", cw_sizeH: "13 words, longer"
+  cw_letter: "A letter", cw_word: "Whole word", cw_theme: "Theme", cw_map: "The word path", cw_mapBtn: "Level map", cw_next: "Grid done! On to the next one…", cw_all: "All 30 grids of this theme are done, champion! 🏆"
 });
-const CONF = { easy: { n: 6, w: 9, h: 10 }, medium: { n: 9, w: 11, h: 12 }, hard: { n: 13, w: 12, h: 14 } };
-function generate(list, level) {
-  const cf = CONF[level];
+// Progression : 30 grilles par thème, de plus en plus de mots et de plus grandes grilles
+const MAXL = 30;
+const conf = n => ({ n: Math.min(14, 5 + Math.floor((n - 1) / 3)), w: Math.min(12, 8 + Math.floor((n - 1) / 6)), first: n <= 5 });
+function generate(list, cf) {
   const uniq = [...new Map(list.map(x => [x[0], x])).values()].filter(x => x[0].length >= 3 && x[0].length <= cf.w);
   let best = null;
   for (let attempt = 0; attempt < 40; attempt++) {
@@ -76,13 +77,23 @@ function generate(list, level) {
   const sol = {};
   best.placed.forEach(p => { for (let k = 0; k < p.w.length; k++) sol[(p.r + (p.d ? k : 0)) + "," + (p.c + (p.d ? 0 : k))] = p.w[k]; });
   const cur = {};
-  if (level === "easy") best.placed.forEach(p => cur[p.r + "," + p.c] = p.w[0]);
-  return { words: best.placed, W: best.W, H: best.H, sol, cur, level, t: 0, hints: 0, sel: 0, pos: 0 };
+  if (cf.first) best.placed.forEach(p => cur[p.r + "," + p.c] = p.w[0]);
+  return { words: best.placed, W: best.W, H: best.H, sol, cur, t: 0, hints: 0, sel: 0, pos: 0 };
 }
 
-let g = null, level = SG.get("cross:lvl", "easy");
+let g = null, theme = SG.get("cross:theme", "mix");
 const save = () => SG.set("cross:game", g);
-const newGame = lang => { g = generate(window.SoveeCrossWords[lang === "en" ? "en" : "fr"], level); g.lang = lang; save(); };
+const prog = () => SG.get("cross:prog", {});
+const unlocked = () => Math.min(MAXL, prog()[theme] || 1);
+const starsOf = () => (SG.get("cross:stars", {})[theme]) || {};
+// Liste de mots du thème choisi (« mix » = tous les thèmes ensemble)
+function words(lang) {
+  const T = window.SoveeCrossThemes || { fr: {}, en: {} }, base = window.SoveeCrossWords[lang] || [];
+  if (theme === "food") return base;
+  if (theme === "mix" || !T[lang][theme]) return base.concat(...Object.values(T[lang]));
+  return T[lang][theme];
+}
+const newGame = (lang, n) => { n = n || unlocked(); g = generate(words(lang), conf(n)); g.lang = lang; g.theme = theme; g.lvl = n; save(); };
 
 SG.add({
   key: "cross", color: "linear-gradient(135deg,#f59f00,#e8335a)", title: () => SG.t("cw_title"), sub: () => SG.t("cw_sub"),
@@ -90,13 +101,16 @@ SG.add({
     const { h, t, art, settings, sfx } = G;
     const lang = settings.lang === "en" ? "en" : "fr";
     if (!g) g = SG.get("cross:game", null);
-    if (!g || !g.words || (g.lang || "fr") !== lang) newGame(lang);
+    if (!g || !g.words || (g.lang || "fr") !== lang || g.theme !== theme || !g.lvl) newGame(lang);
     const cellsOf = p => Array.from({ length: p.w.length }, (_, k) => (p.r + (p.d ? k : 0)) + "," + (p.c + (p.d ? 0 : k)));
     const total = Object.keys(g.sol).length;
     // Parcours de Sovée jusqu'au coffre
     const track = h("div", { className: "cwtrack" });
     const walker = h("div", { className: "cwwalker" }), box = h("div", { className: "cwchest" });
     track.append(h("div", { className: "cwpath" }), walker, box);
+    const TH = ((window.SoveeCrossThemes || {}).list || []).find(x => x.key === theme) || { icon: "🎲", fr: "", en: "" };
+    const lvPill = h("div", { className: "cwlv" }, h("span", { className: "gpill", textContent: TH.icon + " " + (lang === "en" ? TH.en : TH.fr) }), h("span", { className: "gpill", textContent: "🗺️ " + t("gm_level", g.lvl) + "/" + MAXL }));
+    lvPill.onclick = () => openMap(g.lvl, g.lvl, false);
     const clue = h("div", { className: "cwclue" });
     const grid = h("div", { className: "cwgrid" });
     grid.style.gridTemplateColumns = "repeat(" + g.W + ",1fr)";
@@ -176,10 +190,21 @@ SG.add({
     function win() {
       g.won = true; save(); draw();
       SG.win("cross");
-      talk.say(t("cw_found"), "cheer", "up");
-      setTimeout(() => G.finish({ won: true, title: t("gm_won"), text: t("cw_win"),
-        art: art.hero({ size: 90, mood: "cheer", arms: "thumb", glasses: true }) + art.chest(true, 80),
-        again: () => { newGame(lang); G.rerender(); } }), 900);
+      // Étoiles : moins on a utilisé d'indices, mieux c'est
+      const st = g.hints === 0 ? 3 : g.hints <= 3 ? 2 : 1, n = g.lvl, nextLv = Math.min(MAXL, n + 1);
+      const P = prog(); P[theme] = Math.max(P[theme] || 1, nextLv); SG.set("cross:prog", P);
+      const AS = SG.get("cross:stars", {}); AS[theme] = AS[theme] || {}; AS[theme][n] = Math.max(AS[theme][n] || 0, st); SG.set("cross:stars", AS);
+      talk.say(t("cw_found") + " " + "⭐".repeat(st), "cheer", "up");
+      G.confetti && G.confetti(S.scr);
+      setTimeout(() => openMap(n, nextLv, true), 1800);
+      if (n >= MAXL) setTimeout(() => S.talk.say(t("cw_all"), "cheer", "up"), 2000);
+    }
+    function openMap(from, to, jumped) {
+      const TH2 = ((window.SoveeCrossThemes || {}).list || []).find(x => x.key === theme) || {};
+      G.levelMap({ scr: S.scr, max: MAXL, unlocked: unlocked(), stars: starsOf(), from, to, jumped, theme: "school",
+        title: t("cw_map"), tag: (TH2.icon || "") + " " + (lang === "en" ? TH2.en : TH2.fr),
+        deco: ["📚", "✏️", "🔤", "📖", "🖍️", "📝", "🎒", "💡", "🔍", "📐", "🧩", "📜"],
+        onPlay: k => { newGame(lang, k); G.rerender(); }, onClose: () => { if (g.won) { newGame(lang, to); G.rerender(); } } });
     }
     const listBtns = [];
     // Clavier
@@ -189,10 +214,24 @@ SG.add({
     const nav = h("div", { className: "cwnav" });
     const prev = G.btn("◀", () => nextWord(-1)), next = G.btn("▶", () => nextWord(1));
     nav.append(prev, clue, next);
-    S.diff = { cur: level, pick: k => { level = k; SG.set("cross:lvl", k); newGame(lang); G.rerender(); } };
-    S.options = sh => sh.append(h("p", { className: "sub", textContent: t(level === "easy" ? "cw_sizeE" : level === "medium" ? "cw_sizeM" : "cw_sizeH") }));
-    S.fresh = () => { newGame(lang); G.rerender(); };
-    S.main.append(track, nav, h("div", { className: "cwgridwrap" }, grid), kb);
+    S.options = sh => {
+      // Choix du thème : chaque thème a son propre chemin de 30 grilles
+      sh.append(h("h3", { className: "shh", textContent: t("cw_theme") }));
+      const box2 = h("div", { className: "cwthemes" });
+      ((window.SoveeCrossThemes || {}).list || []).forEach(x => {
+        const b = h("button", { type: "button", className: "cwth" + (x.key === theme ? " on" : "") });
+        const lv = Math.min(MAXL, prog()[x.key] || 1);
+        b.append(h("span", { className: "cwthi", textContent: x.icon }), h("span", { textContent: lang === "en" ? x.en : x.fr }), h("small", { textContent: t("gm_level", lv) }));
+        b.onclick = () => { theme = x.key; SG.set("cross:theme", theme); document.querySelector("#layer").textContent = ""; newGame(lang); G.rerender(); };
+        box2.append(b);
+      });
+      sh.append(box2);
+      const mb = h("button", { type: "button", className: "btn full", style: "margin-top:12px", textContent: "🗺️ " + t("cw_mapBtn") });
+      mb.onclick = () => { document.querySelector("#layer").textContent = ""; openMap(g.lvl, g.lvl, false); };
+      sh.append(mb);
+    };
+    S.fresh = () => { newGame(lang, g.lvl); G.rerender(); };
+    S.main.append(lvPill, track, nav, h("div", { className: "cwgridwrap" }, grid), kb);
     S.bar.append(G.btn("💡 " + t("cw_letter"), () => hint(false)), G.btn("🔎 " + t("cw_word"), () => hint(true)));
     draw();
     talk.say(g.won ? t("cw_found") : t("cw_start"), g.won ? "cheer" : "wow", g.won ? "up" : "wave");

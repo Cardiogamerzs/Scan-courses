@@ -240,50 +240,9 @@ SG.add({
     }
     // Carte des niveaux : un chemin à travers le potager, Sovée saute de case en case
     function showMap(from, to, justWon) {
-      const old = S.scr.querySelector(".bbmap"); if (old) old.remove();
-      const unlocked = Math.min(MAXL, levels()[level] || 1), SS = (starsOf()[level]) || {};
-      const map = h("div", { className: "bbmap" });
-      const close = h("button", { type: "button", className: "bbmx", textContent: "✕" });
-      const head = h("div", { className: "bbmhead" }, h("b", { textContent: "🗺️ " + t("bb_map") }), h("span", { className: "bbmdiff", textContent: { easy: t("gm_easy"), medium: t("gm_medium"), hard: t("gm_hard") }[level] }), close);
-      close.onclick = () => { map.remove(); if (over) { lv = to; reset(); } };
-      const scroll = h("div", { className: "bbmscroll" }), land_ = h("div", { className: "bbmland" });
-      scroll.append(land_);
-      const play = h("button", { type: "button", className: "btn primary bbmplay", textContent: t("bb_play", to) });
-      play.onclick = () => { sfx("tap"); lv = to; reset(); };
-      map.append(head, scroll, play);
-      S.scr.append(map);
-      const w = scroll.clientWidth || 360, STEP = 92, PAD = 110, total = PAD * 2 + (MAXL - 1) * STEP;
-      land_.style.height = total + "px";
-      const P = i => [Math.round(w / 2 + Math.sin(i * 0.95) * w * 0.28), total - PAD - (i - 1) * STEP];
-      // Chemin
-      let d = "M" + P(1).join(" ");
-      for (let i = 1; i < MAXL; i++) { const [x1, y1] = P(i), [x2, y2] = P(i + 1); d += " C" + x1 + " " + (y1 - STEP / 2) + " " + x2 + " " + (y2 + STEP / 2) + " " + x2 + " " + y2; }
-      land_.innerHTML = '<svg class="bbmsvg" width="' + w + '" height="' + total + '"><path d="' + d + '" class="bbmedge"/><path d="' + d + '" class="bbmroad"/><path d="' + d + '" class="bbmdash"/></svg>';
-      const DECO = ["🌳", "🥕", "🌻", "🍓", "🥦", "🌷", "🍄", "🌽", "🍅", "🌲", "🫑", "🌼", "🥬", "🐝", "🍆", "🪴"];
-      for (let i = 1; i <= MAXL; i++) {
-        const [x, y] = P(i), st = SS[i] || 0, state = i < unlocked || st ? "done" : i === unlocked ? "cur" : "lock";
-        const n = h("button", { type: "button", className: "bbmn " + state + (i % 10 === 0 ? " big" : "") });
-        n.style.left = x + "px"; n.style.top = y + "px";
-        n.innerHTML = "<span>" + (i % 10 === 0 && state === "lock" ? "🎁" : i) + "</span>" + (st ? '<i class="bbmst">' + "★".repeat(st) + "<em>" + "★".repeat(3 - st) + "</em></i>" : "");
-        if (state !== "lock") n.onclick = () => { sfx("tap"); lv = i; reset(); };
-        land_.append(n);
-        // Décor du potager, de l'autre côté du chemin
-        const side = Math.sin(i * 0.95) > 0 ? -1 : 1, dc = h("span", { className: "bbmdeco", textContent: DECO[(i * 5) % DECO.length] });
-        dc.style.left = (x + side * (w * 0.22 + (i % 3) * 10)) + "px"; dc.style.top = (y - 6) + "px"; land_.append(dc);
-      }
-      // Sovée sur le chemin
-      const tok = h("div", { className: "bbmtok" });
-      tok.innerHTML = '<div class="bbmhop">' + (G.dressed(54, "cheer") || art.hero({ size: 54, mood: "cheer", arms: "up" })) + "</div>";
-      const put = i => { const [x, y] = P(i); tok.style.left = x + "px"; tok.style.top = (y - 30) + "px"; };
-      put(from); land_.append(tok);
-      scroll.scrollTop = P(from)[1] - scroll.clientHeight * 0.6;
-      if (justWon && to !== from) {
-        setTimeout(() => {
-          tok.classList.add("go"); put(to); sfx("good");
-          scroll.scrollTo({ top: P(to)[1] - scroll.clientHeight * 0.6, behavior: "smooth" });
-        }, 500);
-        setTimeout(() => { tok.classList.remove("go"); play.classList.add("pulse"); }, 1500);
-      }
+      G.levelMap({ scr: S.scr, max: MAXL, unlocked: levels()[level] || 1, stars: starsOf()[level] || {}, from, to, jumped: justWon,
+        title: t("bb_map"), tag: { easy: t("gm_easy"), medium: t("gm_medium"), hard: t("gm_hard") }[level],
+        onPlay: n => { lv = n; reset(); }, onClose: () => { if (over) { lv = to; reset(); } } });
       if (justWon && from >= MAXL) talk.say(t("bb_all"), "cheer", "up");
     }
     // Visée

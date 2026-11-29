@@ -234,3 +234,65 @@
 .bbmplay{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);min-width:220px;font-size:17px;padding:14px 22px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
 .bbmplay.pulse{animation:bbmpl .8s ease-in-out infinite alternate}
 @keyframes bbmpl{to{transform:translateX(-50%) scale(1.07)}}
+/* Mots croisés : thèmes et niveaux */
+.cwlv{display:flex;gap:6px;justify-content:space-between;width:100%;flex:none;cursor:pointer}
+.cwlv .gpill{font-size:12px;padding:4px 10px}
+.cwthemes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.cwth{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:8px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:8px 10px;cursor:pointer;font:600 13px var(--f-body);color:inherit}
+.cwth .cwthi{grid-row:span 2;font-size:24px}
+.cwth small{color:var(--muted,#888);font-weight:500}
+.cwth.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+/* Variantes de la carte des niveaux */
+.bbmap.th-school{background:linear-gradient(#fff8e6,#fdecc8 40%,#f6d9a0)}
+.bbmap.th-school .bbmroad{stroke:#fffdf6}.bbmap.th-school .bbmedge{stroke:#4dabf7;opacity:.35}.bbmap.th-school .bbmdash{stroke:#4dabf7;stroke-dasharray:10 10;opacity:.6}
+.bbmap.th-sun{background:linear-gradient(#cfe9ff,#ffe8cc 45%,#ffc9a3)}
+.bbmap.th-sun .bbmroad{stroke:#fff1d6}.bbmap.th-sun .bbmedge{stroke:#ff922b;opacity:.35}
+/* Chaud'mot */
+.httop{display:flex;align-items:center;gap:12px;width:100%;flex:none}
+.htsov{flex:none;width:110px;display:grid;place-items:center}
+.htsov.drink .hs{animation:htdrink 1.2s ease-in-out 2}
+@keyframes htdrink{30%{transform:rotate(-8deg) translateY(-4px)}60%{transform:rotate(4deg)}}
+.htinfo{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.htinfo .gpill{cursor:pointer;font-size:12px;padding:4px 10px}
+.htinfo small{color:var(--muted,#777);font-size:12.5px}
+.htbig{font:900 40px var(--f-display);line-height:1}
+.htbig.t0{color:#1c7ed6}.htbig.t1{color:#4dabf7}.htbig.t2{color:#f59f00}.htbig.t3{color:#e8590c}.htbig.t4{color:#e8333a}
+.htform{display:flex;gap:8px;width:100%;flex:none}
+.htform.shake{animation:gshake .35s}
+@keyframes gshake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.htin{flex:1;min-width:0;font:600 17px var(--f-body);padding:12px 14px;border-radius:14px;border:2px solid var(--line);background:var(--surface);color:inherit}
+.htin:focus{outline:none;border-color:var(--accent)}
+.htgo{flex:none;padding:12px 16px}
+.htlast{width:100%;flex:none}
+.htlist{width:100%;flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:5px;padding-bottom:4px;overscroll-behavior:contain}
+.htlast:not(:empty)+.htlist{border-top:1px dashed var(--line);padding-top:6px}
+.htrow{display:grid;grid-template-columns:34px 1fr auto;grid-template-rows:auto auto;column-gap:8px;align-items:center;background:var(--surface);border-radius:12px;padding:5px 10px 6px;border:1px solid var(--line)}
+.htrow.new{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.htico{grid-row:span 2;display:grid;place-items:center}
+.htw{font-weight:800;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.htdeg{font:800 15px var(--f-display)}
+.htbar{grid-column:2;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.htbar i{display:block;height:100%;border-radius:3px}
+.httier{font-size:11.5px;font-weight:600;text-align:right;white-space:nowrap}
+.htrow.t0 .htbar i{background:#1c7ed6}.htrow.t1 .htbar i{background:#74c0fc}.htrow.t2 .htbar i{background:#fcc419}.htrow.t3 .htbar i{background:linear-gradient(90deg,#ff922b,#e8333a)}.htrow.t4 .htbar i{background:#e8333a}
+.htrow.t0 .htdeg{color:#1c7ed6}.htrow.t1 .htdeg{color:#4dabf7}.htrow.t2 .htdeg{color:#f59f00}.htrow.t3 .htdeg{color:#e8590c}.htrow.t4 .htdeg{color:#e8333a}
+/* Sovée qui a chaud ou froid */
+.hs{position:relative;display:inline-block;line-height:0}
+.hs svg{display:block;width:var(--hs);height:auto}
+.hs.t0 svg{filter:hue-rotate(195deg) saturate(.75) brightness(1.15)}
+.hs.t1 svg{filter:hue-rotate(170deg) saturate(.4) brightness(1.08);animation:hsshiver .18s linear infinite}
+.hs.t3 svg{filter:saturate(1.4) drop-shadow(0 0 calc(var(--hs) * .08) #ff922b)}
+@keyframes hsshiver{25%{transform:translateX(-1px)}75%{transform:translateX(1px)}}
+.hs i{position:absolute;font-style:normal;line-height:1;pointer-events:none;font-size:calc(var(--hs) * .26)}
+.hsf{color:#a5d8ff;animation:hsfall 2.4s linear infinite}
+.hsf.a{left:-6%;top:0}.hsf.b{left:45%;top:-12%;animation-delay:-.8s}.hsf.c{right:-6%;top:10%;animation-delay:-1.6s}
+@keyframes hsfall{from{transform:translateY(-20%);opacity:0}20%{opacity:1}to{transform:translateY(260%);opacity:0}}
+.hsice{left:30%;bottom:8%;font-size:calc(var(--hs) * .3)!important}
+.hsd{animation:hsdrop 1.6s ease-in infinite}
+.hsd.a{right:4%;top:8%}.hsd.b{left:6%;top:20%;animation-delay:-.7s}
+@keyframes hsdrop{from{transform:translateY(0);opacity:1}to{transform:translateY(120%);opacity:0}}
+.hsw{left:10%;right:10%;top:-18%;height:20%;background:repeating-linear-gradient(90deg,transparent 0 6px,rgba(255,146,43,.45) 6px 8px);border-radius:50%;filter:blur(1px);animation:hswave 1s ease-in-out infinite alternate}
+@keyframes hswave{to{transform:translateY(-4px) scaleX(1.1)}}
+.hsbot{right:-14%;top:18%;transform:rotate(-55deg);transform-origin:50% 80%;animation:hsbot 1.6s ease-in-out infinite}
+.hsbot svg{width:auto!important;height:calc(var(--hs) * .5)!important}
+@keyframes hsbot{50%{transform:rotate(-75deg)}}

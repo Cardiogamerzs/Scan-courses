@@ -217,6 +217,49 @@ function dressed(size, mood) {
   try { return D.current(size, { mood: mood === "cheer" || mood === "laugh" ? "happy2" : mood === "sad" || mood === "wow" || mood === "wink" ? mood : "happy" }) || ""; } catch (e) { return ""; }
 }
 G.dressed = (size, mood) => dressed(size, mood);
+// Carte des niveaux partagée par les jeux : un chemin sinueux, Sovée saute de case en case.
+// o = { scr, max, unlocked, stars: {n: 1..3}, from, to, title, tag, deco: [emojis], theme: "garden"|"school"|"sun", jumped, onPlay(n), onClose() }
+G.levelMap = o => {
+  const old = o.scr.querySelector(".bbmap"); if (old) old.remove();
+  const max = o.max, unlocked = Math.min(max, o.unlocked || 1), SS = o.stars || {};
+  const map = h("div", { className: "bbmap th-" + (o.theme || "garden") });
+  const close = h("button", { type: "button", className: "bbmx", textContent: "✕" });
+  const head = h("div", { className: "bbmhead" }, h("b", { textContent: "🗺️ " + o.title }), o.tag ? h("span", { className: "bbmdiff", textContent: o.tag }) : "", close);
+  close.onclick = () => { map.remove(); if (o.onClose) o.onClose(); };
+  const scroll = h("div", { className: "bbmscroll" }), land = h("div", { className: "bbmland" });
+  scroll.append(land);
+  const play = h("button", { type: "button", className: "btn primary bbmplay", textContent: "▶ " + t("gm_level", o.to) });
+  play.onclick = () => { sfx("tap"); map.remove(); o.onPlay(o.to); };
+  map.append(head, scroll, play);
+  o.scr.append(map);
+  const w = scroll.clientWidth || 360, STEP = 92, PAD = 110, total = PAD * 2 + (max - 1) * STEP;
+  land.style.height = total + "px";
+  const P = i => [Math.round(w / 2 + Math.sin(i * 0.95) * w * 0.28), total - PAD - (i - 1) * STEP];
+  let d = "M" + P(1).join(" ");
+  for (let i = 1; i < max; i++) { const [x1, y1] = P(i), [x2, y2] = P(i + 1); d += " C" + x1 + " " + (y1 - STEP / 2) + " " + x2 + " " + (y2 + STEP / 2) + " " + x2 + " " + y2; }
+  land.innerHTML = '<svg class="bbmsvg" width="' + w + '" height="' + total + '"><path d="' + d + '" class="bbmedge"/><path d="' + d + '" class="bbmroad"/><path d="' + d + '" class="bbmdash"/></svg>';
+  const DECO = o.deco || ["🌳", "🥕", "🌻", "🍓", "🥦", "🌷", "🍄", "🌽", "🍅", "🌲", "🫑", "🌼", "🥬", "🐝", "🍆", "🪴"];
+  for (let i = 1; i <= max; i++) {
+    const [x, y] = P(i), st = SS[i] || 0, state = i < unlocked || st ? "done" : i === unlocked ? "cur" : "lock";
+    const n = h("button", { type: "button", className: "bbmn " + state + (i % 10 === 0 ? " big" : "") });
+    n.style.left = x + "px"; n.style.top = y + "px";
+    n.innerHTML = "<span>" + (i % 10 === 0 && state === "lock" ? "🎁" : i) + "</span>" + (st ? '<i class="bbmst">' + "★".repeat(st) + "<em>" + "★".repeat(3 - st) + "</em></i>" : "");
+    if (state !== "lock") n.onclick = () => { sfx("tap"); map.remove(); o.onPlay(i); };
+    land.append(n);
+    const side = Math.sin(i * 0.95) > 0 ? -1 : 1, dc = h("span", { className: "bbmdeco", textContent: DECO[(i * 5) % DECO.length] });
+    dc.style.left = (x + side * (w * 0.22 + (i % 3) * 10)) + "px"; dc.style.top = (y - 6) + "px"; land.append(dc);
+  }
+  const tok = h("div", { className: "bbmtok" });
+  tok.innerHTML = '<div class="bbmhop">' + (dressed(54, "cheer") || A.hero({ size: 54, mood: "cheer", arms: "up" })) + "</div>";
+  const put = i => { const [x, y] = P(i); tok.style.left = x + "px"; tok.style.top = (y - 30) + "px"; };
+  put(o.from); land.append(tok);
+  scroll.scrollTop = P(o.from)[1] - scroll.clientHeight * 0.6;
+  if (o.jumped && o.to !== o.from) {
+    setTimeout(() => { tok.classList.add("go"); put(o.to); sfx("good"); scroll.scrollTo({ top: P(o.to)[1] - scroll.clientHeight * 0.6, behavior: "smooth" }); }, 500);
+    setTimeout(() => { tok.classList.remove("go"); play.classList.add("pulse"); }, 1500);
+  }
+  return map;
+};
 function confetti(host) {
   const box = h("div", { className: "gconf" });
   const cols = ["#e8333a", "#ffd43b", "#7cc242", "#4dabf7", "#f783ac", "#ff922b"];
@@ -233,6 +276,7 @@ const CARD_ART = {
   cross: () => A.hero({ size: 40, mood: "wow", arms: "wave" }) + A.chest(false, 46),
   slide: () => '<span class="gsurf">' + A.hero({ size: 34, arms: "up", mood: "cheer", legs: true }) + '</span><span style="font-size:30px">🥕</span>',
   mines: () => A.hero({ pirate: true, size: 46, mood: "laugh", arms: "hips" }),
+  heat: () => '<span style="font-size:30px">🥶</span>' + A.hero({ size: 44, mood: "laugh", arms: "up" }) + '<span style="font-size:30px">🔥</span>',
   bubble: () => '<span class="gballs"><i style="background:#ff6b6b"></i><i style="background:#ffd43b"></i><i style="background:#69db7c"></i></span>' + A.hero({ size: 44, mood: "cheer", arms: "up" })
 };
 
