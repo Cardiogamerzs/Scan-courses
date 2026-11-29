@@ -254,6 +254,19 @@ function asBeauty(p) {
 const INCI_KEY = "sc-inci";
 function userInci() { try { return JSON.parse(localStorage.getItem(INCI_KEY)) || {}; } catch (e) { return {}; } }
 function setUserInci(code, text, name) { const m = userInci(); if (text) m[code] = { t: text, n: name || "" }; else delete m[code]; try { localStorage.setItem(INCI_KEY, JSON.stringify(m)); } catch (e) {} }
+// Aliments absents de toutes les bases, ajoutés par l'utilisateur : nom, marque, quantité, boisson, valeurs pour 100 g/ml
+// (la composition, elle, reste dans sc-inci pour profiter de la lecture photo et du partage communautaire)
+const UFOOD_KEY = "sc-userfood";
+function userFood() { try { return JSON.parse(localStorage.getItem(UFOOD_KEY)) || {}; } catch (e) { return {}; } }
+function setUserFood(code, f) { const m = userFood(); if (f) m[code] = f; else delete m[code]; try { localStorage.setItem(UFOOD_KEY, JSON.stringify(m)); } catch (e) {} }
+function userFoodProduct(code, f) {
+  const nu = {}, n = f.n || {};
+  [["kcal", "energy-kcal_100g"], ["fat", "fat_100g"], ["sat", "saturated-fat_100g"], ["sug", "sugars_100g"], ["salt", "salt_100g"], ["fib", "fiber_100g"], ["prot", "proteins_100g"]]
+    .forEach(([k, o]) => { if (n[k] != null && n[k] !== "") nu[o] = n[k]; });
+  const p = normFood({ code, product_name: f.name || "", brands: f.brand || "", quantity: f.qty || "", nutriments: nu, categories_tags: f.drink ? ["en:beverages"] : [] });
+  p.drink = f.drink ? 1 : 0; p.userFood = true; p.ing = "";
+  return p;
+}
 // Codes E cités dans une liste d'ingrédients (« émulsifiant : E322 », « E 150d », « E471 ») → additives_tags
 function eCodes(txt) {
   const out = new Set();
@@ -313,10 +326,26 @@ function additivesInText(txt) {
 }
 function finish(p, code) {
   if (!p) {
+    // Aliment ajouté par l'utilisateur, ou dont la composition a été validée par la communauté Sovée
+    const uf = userFood()[code];
+    const cc = !uf && root.Community && root.Community.cached(code);
+    if (uf) p = userFoodProduct(code, uf);
+    else if (cc && cc.s === "validated" && cc.t) p = userFoodProduct(code, { name: cc.nm || "" });
+  }
+  if (!p) {
     const u = userInci()[code];
     return u ? { type: "beauty", code, name: u.n || "", brand: "", qty: "", cats: [], lab: [], inci: u.t, img: "", userInci: true } : null;
   }
-  if (looksNonFood(p)) p = asBeauty(p);
+  if (!p.userFood && looksNonFood(p)) p = asBeauty(p);
+  // Fiche existante mais vide (sans nom ni valeurs) : complétée par l'utilisateur
+  if (p.type === "food" && !p.userFood) {
+    const uf = userFood()[p.code] || userFood()[code];
+    if (uf) {
+      const q = userFoodProduct(p.code, uf), n = { ...(p.n || {}) };
+      Object.keys(q.n).forEach(k => { if (n[k] == null && q.n[k] != null) n[k] = q.n[k]; });
+      p = { ...p, name: p.name || q.name, brand: p.brand || q.brand, qty: p.qty || q.qty, n, userFood: true, userFoodMerged: true };
+    }
+  }
   if (p.type === "beauty") { const u = userInci()[p.code] || userInci()[code]; if (u) p = { ...p, inci: u.t, userInci: true }; }
   // Aliment sans composition : celle photographiée ou tapée par l'utilisateur (additifs repérés dans le texte)
   if (p.type === "food" && (!p.ing || p.ing === "x")) {
@@ -386,5 +415,5 @@ async function searchLocal(q, limit = 60) {
   return out;
 }
 
-root.FoodData = { eCodes, additivesInText, normPet, petOnline, STORES, storeKeys, setUserInci, userInci, looksNonFood, looksFood, asBeauty, RANK_FOOD, RANK_BEAUTY, rankGroup, normFood, normBeauty, indexRow, rowAsProduct, findProduct, localProduct, loadIndex, onlineSearch, searchLocal, seenPut, shardOf, norm };
+root.FoodData = { eCodes, additivesInText, normPet, petOnline, STORES, storeKeys, setUserInci, userInci, setUserFood, userFood, looksNonFood, looksFood, asBeauty, RANK_FOOD, RANK_BEAUTY, rankGroup, normFood, normBeauty, indexRow, rowAsProduct, findProduct, localProduct, loadIndex, onlineSearch, searchLocal, seenPut, shardOf, norm };
 })(typeof window !== "undefined" ? window : globalThis);
