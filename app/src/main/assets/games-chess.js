@@ -4,11 +4,11 @@
 "use strict";
 const SG = window.SoveeGames;
 SG.text({
-  ch_title: "Échecs", ch_sub: "Sovée contre les cœurs pirates", ch_check: "Échec !", ch_mateWin: "Échec et mat ! Sovée a gagné 👑", ch_mateLose: "Échec et mat… les pirates ont gagné 🏴‍☠️",
-  ch_stale: "Pat : plus aucun coup possible", ch_you: "Tu joues Sovée (en bas)", ch_draw50: "Partie nulle", ch_promo: "Ton pion devient Sovée la reine 👑"
+  gc_title: "Échecs", gc_sub: "Sovée contre les cœurs pirates", gc_check: "Échec !", gc_mateWin: "Échec et mat ! Sovée a gagné 👑", gc_mateLose: "Échec et mat… les pirates ont gagné 🏴‍☠️",
+  gc_stale: "Pat : plus aucun coup possible", gc_you: "Tu joues Sovée (en bas)", gc_draw50: "Partie nulle", gc_promo: "Ton pion devient Sovée la reine 👑"
 }, {
-  ch_title: "Chess", ch_sub: "Sovée against the pirate hearts", ch_check: "Check!", ch_mateWin: "Checkmate! Sovée wins 👑", ch_mateLose: "Checkmate… the pirates win 🏴‍☠️",
-  ch_stale: "Stalemate: no legal move left", ch_you: "You play Sovée (bottom)", ch_draw50: "Draw", ch_promo: "Your pawn becomes Queen Sovée 👑"
+  gc_title: "Chess", gc_sub: "Sovée against the pirate hearts", gc_check: "Check!", gc_mateWin: "Checkmate! Sovée wins 👑", gc_mateLose: "Checkmate… the pirates win 🏴‍☠️",
+  gc_stale: "Stalemate: no legal move left", gc_you: "You play Sovée (bottom)", gc_draw50: "Draw", gc_promo: "Your pawn becomes Queen Sovée 👑"
 });
 
 /* ---------- Moteur ---------- */
@@ -155,7 +155,7 @@ function saveGame() { SG.set("chess:game", game ? { b: game.b.join(""), turn: ga
 function loadGame() { const g = SG.get("chess:game", null); if (!g || !g.b) return newGame(); last = g.last || null; return { b: g.b.split(""), turn: g.turn, castle: g.castle, ep: g.ep, half: g.half || 0, hist: g.hist || [] }; }
 
 SG.add({
-  key: "chess", color: "linear-gradient(135deg,#e8335a,#2b2d3a)", title: () => SG.t("ch_title"), sub: () => SG.t("ch_sub"),
+  key: "chess", color: "linear-gradient(135deg,#e8335a,#2b2d3a)", title: () => SG.t("gc_title"), sub: () => SG.t("gc_sub"),
   render(body, G) {
     const { h, t, art } = G;
     if (!game) game = loadGame();
@@ -194,7 +194,7 @@ SG.add({
       const mated = !moves.length && inCheck(game, game.turn);
       const youWin = mated && game.turn === -1, youLose = mated && game.turn === 1;
       if (youWin) SG.win("chess"); else if (youLose) SG.lose("chess"); else SG.draw("chess");
-      const msg = youWin ? t("ch_mateWin") : youLose ? t("ch_mateLose") : !moves.length ? t("ch_stale") : t("ch_draw50");
+      const msg = youWin ? t("gc_mateWin") : youLose ? t("gc_mateLose") : !moves.length ? t("gc_stale") : t("gc_draw50");
       status.textContent = msg;
       talk.say(msg, youWin ? "cheer" : youLose ? "sad" : "wow", youWin ? "up" : "down");
       game.done = true; saveGame();
@@ -212,7 +212,7 @@ SG.add({
           game.hist.push({ b: game.b.join(""), turn: game.turn, castle: game.castle, ep: game.ep, half: game.half, last });
           const wasPr = m.pr;
           game = Object.assign(play(game, m), { hist: game.hist }); last = { f: m.f, t: m.t }; sel = -1; draw(); saveGame();
-          if (wasPr) talk.say(t("ch_promo"), "cheer", "up");
+          if (wasPr) talk.say(t("gc_promo"), "cheer", "up");
           if (over()) return;
           think(); return;
         }
@@ -227,7 +227,7 @@ SG.add({
         if (m) { game = Object.assign(play(game, m), { hist: game.hist }); last = { f: m.f, t: m.t }; }
         busy = false; draw(); saveGame();
         if (over()) return;
-        if (inCheck(game, 1)) { status.textContent = t("ch_check"); talk.say(t("ch_check") + " 😱", "wow", "down"); }
+        if (inCheck(game, 1)) { status.textContent = t("gc_check"); talk.say(t("gc_check") + " 😱", "wow", "down"); }
         else status.textContent = t("gm_yourTurn");
       }, 350);
     }
@@ -240,10 +240,10 @@ SG.add({
     const fresh = G.btn("✨ " + t("gm_new"), () => { game = newGame(); last = null; sel = -1; busy = false; saveGame(); G.rerender(); });
     body.append(G.diff(level, k => { level = k; SG.set("chess:lvl", k); G.rerender(); }), status, wrap, h("div", { className: "gbar" }, undo, fresh), talk);
     draw();
-    talk.say(t("ch_you"), "happy", "wave");
+    talk.say(t("gc_you"), "happy", "wave");
     if (game.done) { status.textContent = t("gm_new") + " ?"; }
     else if (game.turn === -1) think();
-    else status.textContent = inCheck(game, 1) ? t("ch_check") : t("gm_yourTurn");
+    else status.textContent = inCheck(game, 1) ? t("gc_check") : t("gm_yourTurn");
   }
 });
 })();

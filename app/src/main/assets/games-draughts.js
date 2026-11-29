@@ -4,13 +4,13 @@
 "use strict";
 const SG = window.SoveeGames;
 SG.text({
-  dr_title: "Dames", dr_sub: "Ton pion devient Sovée la dame", dr_you: "Tu joues les cœurs rouges (en bas). La prise est obligatoire, et il faut prendre le plus de pions possible.",
-  dr_must: "Prise obligatoire : il faut prendre le maximum de pions", dr_queen: "Bravo, ton pion devient Sovée, la dame 👑", dr_win: "Bravo, tu as battu les pirates !", dr_lose: "Les pirates ont gagné cette fois…",
-  dr_draw: "Partie nulle (25 coups sans prise)", dr_pirateQueen: "Aïe, le pirate a une dame !"
+  gd_title: "Dames", gd_sub: "Ton pion devient Sovée la dame", gd_you: "Tu joues les cœurs rouges (en bas). La prise est obligatoire, et il faut prendre le plus de pions possible.",
+  gd_must: "Prise obligatoire : il faut prendre le maximum de pions", gd_queen: "Bravo, ton pion devient Sovée, la dame 👑", gd_win: "Bravo, tu as battu les pirates !", gd_lose: "Les pirates ont gagné cette fois…",
+  gd_draw: "Partie nulle (25 coups sans prise)", gd_pirateQueen: "Aïe, le pirate a une dame !"
 }, {
-  dr_title: "Draughts", dr_sub: "Your piece becomes Sovée the queen", dr_you: "You play the red hearts (bottom). Capturing is mandatory, and you must take as many pieces as possible.",
-  dr_must: "Capture is mandatory: take the most pieces", dr_queen: "Well done, your piece becomes Sovée, the queen 👑", dr_win: "Well done, you beat the pirates!", dr_lose: "The pirates won this time…",
-  dr_draw: "Draw (25 moves without capture)", dr_pirateQueen: "Ouch, the pirate got a queen!"
+  gd_title: "Draughts", gd_sub: "Your piece becomes Sovée the queen", gd_you: "You play the red hearts (bottom). Capturing is mandatory, and you must take as many pieces as possible.",
+  gd_must: "Capture is mandatory: take the most pieces", gd_queen: "Well done, your piece becomes Sovée, the queen 👑", gd_win: "Well done, you beat the pirates!", gd_lose: "The pirates won this time…",
+  gd_draw: "Draw (25 moves without capture)", gd_pirateQueen: "Ouch, the pirate got a queen!"
 });
 const S = 10, DIRS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
 const inb = (r, c) => r >= 0 && r < S && c >= 0 && c < S;
@@ -101,7 +101,7 @@ function save() { SG.set("draughts:game", st); }
 function fresh() { st = { b: start(), turn: 1, quiet: 0, hist: [] }; last = null; sel = -1; busy = false; save(); }
 
 SG.add({
-  key: "draughts", color: "linear-gradient(135deg,#c2255c,#1b1d26)", title: () => SG.t("dr_title"), sub: () => SG.t("dr_sub"),
+  key: "draughts", color: "linear-gradient(135deg,#c2255c,#1b1d26)", title: () => SG.t("gd_title"), sub: () => SG.t("gd_sub"),
   render(body, G) {
     const { h, t, art } = G;
     if (!st) { st = SG.get("draughts:game", null); if (!st || !st.b) fresh(); }
@@ -137,7 +137,7 @@ SG.add({
       st.done = true; save();
       const win = !ms.length && st.turn === -1, lose = !ms.length && st.turn === 1;
       if (win) SG.win("draughts"); else if (lose) SG.lose("draughts"); else SG.draw("draughts");
-      const msg = win ? t("dr_win") : lose ? t("dr_lose") : t("dr_draw");
+      const msg = win ? t("gd_win") : lose ? t("gd_lose") : t("gd_draw");
       status.textContent = msg; talk.say(msg, win ? "cheer" : lose ? "sad" : "wow", win ? "up" : "down");
       setTimeout(() => G.finish({ won: win, title: win ? t("gm_won") : lose ? t("gm_lost") : t("gm_drawn"), text: msg,
         art: win ? art.hero({ gender: "f", crown: true, mood: "cheer", arms: "up", size: 120 }) : art.hero({ pirate: true, gender: "f", crown: true, mood: "laugh", arms: "hips", size: 120 }),
@@ -149,7 +149,7 @@ SG.add({
       st.b = apply(before, m); st.turn = -st.turn; st.quiet = m.taken.length || Math.abs(p) === 1 ? 0 : st.quiet + 1;
       last = m.path.slice(); sel = -1;
       const to = m.path[m.path.length - 1];
-      if (Math.abs(p) === 1 && Math.abs(st.b[to]) === 2) talk.say(who === 1 ? t("dr_queen") : t("dr_pirateQueen"), who === 1 ? "cheer" : "wow", who === 1 ? "up" : "down");
+      if (Math.abs(p) === 1 && Math.abs(st.b[to]) === 2) talk.say(who === 1 ? t("gd_queen") : t("gd_pirateQueen"), who === 1 ? "cheer" : "wow", who === 1 ? "up" : "down");
       save();
     }
     function tap(i) {
@@ -164,7 +164,7 @@ SG.add({
         }
       }
       if (st.b[i] > 0) {
-        if (!ms.some(m => m.path[0] === i)) { if (ms.length && ms[0].taken.length) { status.textContent = t("dr_must"); talk.say(t("dr_must"), "wow", "down"); } sel = -1; }
+        if (!ms.some(m => m.path[0] === i)) { if (ms.length && ms[0].taken.length) { status.textContent = t("gd_must"); talk.say(t("gd_must"), "wow", "down"); } sel = -1; }
         else sel = sel === i ? -1 : i;
       } else sel = -1;
       draw();
@@ -179,14 +179,14 @@ SG.add({
         draw();
         if (end()) return;
         const ms = moves(st.b, 1);
-        status.textContent = ms.length && ms[0].taken.length ? t("dr_must") : t("gm_yourTurn");
+        status.textContent = ms.length && ms[0].taken.length ? t("gd_must") : t("gm_yourTurn");
       }, 380);
     }
     const undo = G.btn("↩️ " + t("gm_undo"), () => { if (busy || !st.hist.length) return; const p = st.hist.pop(); st.b = p.b; st.quiet = p.quiet; st.turn = 1; st.done = false; last = null; sel = -1; save(); draw(); status.textContent = t("gm_yourTurn"); });
     const nw = G.btn("✨ " + t("gm_new"), () => { fresh(); G.rerender(); });
     body.append(G.diff(level, k => { level = k; SG.set("draughts:lvl", k); G.rerender(); }), status, board, h("div", { className: "gbar" }, undo, nw), talk);
     draw();
-    talk.say(t("dr_you"), "happy", "wave");
+    talk.say(t("gd_you"), "happy", "wave");
     if (st.done) status.textContent = t("gm_new") + " ?";
     else if (st.turn === -1) think();
     else status.textContent = t("gm_yourTurn");

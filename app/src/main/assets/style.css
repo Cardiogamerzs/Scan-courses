@@ -622,3 +622,38 @@ html.bigtext .btn,html.bigtext .seg button{min-height:48px}
 @keyframes sag{0%,100%{transform:rotate(0)}50%{transform:rotate(-2deg) scaleY(.97)}}
 @keyframes twinkle{0%,100%{opacity:1;scale:1}50%{opacity:.4;scale:.6}}
 @media (max-width:380px){.energycard .epic{width:100px}.energycard .epic svg,.energycard .epic img{width:100px;height:auto}}
+
+/* ===== Personnalise Sovée ===== */
+.drstats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:4px 0 12px}
+.drstat{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 4px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:1px}
+.drstat span{font-size:18px}.drstat b{font-size:17px;font-variant-numeric:tabular-nums}.drstat small{font-size:10.5px;color:var(--muted);line-height:1.15}
+.drgrid{display:grid;grid-template-columns:minmax(0,38%) minmax(0,1fr);gap:8px;align-items:start}
+.drstage{position:sticky;top:8px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.drpic{width:100%;display:flex;justify-content:center}.drpic svg{width:100%;height:auto;max-width:220px;animation:drbob 2.6s ease-in-out infinite}
+@keyframes drbob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.drname{font-size:16px}
+.drbtns{display:flex;flex-direction:column;gap:6px;width:100%}.drbtns .btn{width:100%;flex:none;padding:8px 6px}
+.drright{min-width:0}
+.drtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.drtab{position:relative;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;color:var(--fg)}
+.drtab{min-width:0}.drtab span{font-size:20px;line-height:1.1}.drtab small{font-size:10px;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drtab[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.drtab[aria-pressed="true"] small{color:var(--fg);font-weight:700}
+.drdot{position:absolute;top:-5px;right:-4px;background:#e03131;color:#fff;border-radius:99px;font-size:10px;font-style:normal;font-weight:800;min-width:17px;height:17px;line-height:17px;padding:0 4px}
+.drhelp{font-size:12px;margin:8px 0 6px}
+.drtiles{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.drtile{min-width:0;position:relative;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:6px 4px 7px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;color:var(--fg);text-align:center}
+.drtile b{font-size:11.5px;line-height:1.2}
+.drtile small{font-size:10px;color:var(--muted);line-height:1.2}
+.drtile.on{border-color:#2fb344;box-shadow:0 0 0 2px #2fb344 inset}
+.drtile.on::after{content:"✓";position:absolute;top:4px;right:6px;color:#2fb344;font-weight:900}
+.drthumb{display:flex;align-items:center;justify-content:center;width:100%;max-width:74px;height:66px;overflow:hidden}
+.drthumb svg{max-height:66px;width:auto;max-width:74px}
+.drtile.locked .drthumb{filter:grayscale(1);opacity:.45}
+.drtile.locked b{color:var(--muted)}
+.drtile .drn{font-weight:700;color:var(--fg)}
+.drbar{display:block;width:80%;height:5px;border-radius:9px;background:var(--line);overflow:hidden}.drbar i{display:block;height:100%;background:linear-gradient(90deg,#ff922b,#e03131)}
+.drnew{position:absolute;top:4px;left:4px;background:#e03131;color:#fff;font-size:9.5px;font-weight:800;border-radius:8px;padding:1px 5px}
+.drmini{flex:none;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:var(--bg);border-radius:12px;overflow:hidden}.drmini svg{max-width:40px;max-height:40px;width:auto;height:auto}
+.drnext .kbar{height:6px;margin-top:4px}
+@media (min-width:600px){.drtiles{grid-template-columns:repeat(3,1fr)}.drtabs{grid-template-columns:repeat(5,1fr)}}
