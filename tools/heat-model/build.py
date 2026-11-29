@@ -36,6 +36,7 @@ for r in rows:
 
 # 2) Vecteurs fastText (seulement le début du fichier : les mots les plus fréquents)
 want = set(lemfreq)
+alt = {l.replace("œ", "oe").replace("æ", "ae"): l for l in want if "œ" in l or "æ" in l}
 vecs = {}
 resp = get("https://dl.fbaipublicfiles.com/fasttext/vectors-crawl/cc.fr.300.vec.gz")
 with gzip.GzipFile(fileobj=resp) as gz:
@@ -45,6 +46,8 @@ with gzip.GzipFile(fileobj=resp) as gz:
         w, rest = line.split(" ", 1)
         if w in want and w not in vecs:
             vecs[w] = np.array(rest.split(), dtype=np.float32)
+        elif w in alt and alt[w] not in vecs:
+            vecs[alt[w]] = np.array(rest.split(), dtype=np.float32)
 print("Lemmes avec vecteur :", len(vecs))
 words = sorted(vecs, key=lambda w: -lemfreq[w][0])
 words = [w for w in words if lemfreq[w][0] >= 0.3][:32000]
@@ -85,6 +88,7 @@ horloge temps minute matin soir nuit printemps été automne calendrier
 """.split()
 myst, seen = [], set()
 for w in CURATED:
+    if w not in idx and w in fmap: w = words[fmap[w]]
     if w in idx and w not in seen: myst.append(w); seen.add(w)
 print("Mystères absents du vocabulaire :", [w for w in CURATED if w not in idx])
 js = "// Modèle de Chaud'mot (généré par tools/heat-model/build.py).\n// Vecteurs : fastText cc.fr.300 (CC BY-SA 3.0, Facebook AI Research), réduits par ACP. Dictionnaire : Lexique 3.83 (CC BY-SA 4.0).\n"
