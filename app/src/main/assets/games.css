@@ -164,3 +164,15 @@
 .bbmult.hot{background:linear-gradient(135deg,#ff6b6b,#fcc419);color:#fff;border-color:transparent}
 .bbmult.bump{animation:bbump .35s}
 @keyframes bbump{50%{transform:scale(1.35)}}
+/* Volume de chaque jeu */
+.gsnd{min-width:40px;justify-content:center;font-size:18px}
+.gvol{margin-top:14px}
+.gvt{font-weight:700;margin-bottom:8px}
+.gvline{display:flex;align-items:center;gap:8px}
+.gvb{flex:none;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font:800 20px var(--f-display);cursor:pointer}
+.gvb.off{background:#ffe3e3}
+.gvbars{flex:1;display:flex;align-items:flex-end;gap:4px;height:40px}
+.gvc{flex:1;border:0;border-radius:4px;background:var(--line);padding:0;cursor:pointer}
+.gvc.on{background:var(--accent)}
+.bbleft.warn{background:#ffe3e3;color:#c92a2a;animation:bbwarn .6s ease-in-out infinite alternate}
+@keyframes bbwarn{to{transform:scale(1.08)}}

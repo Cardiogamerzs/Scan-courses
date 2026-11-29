@@ -113,7 +113,7 @@ SG.add({
         while (lo - 1 >= 0 && o[b.v ? (lo - 1) * N + b.x : b.y * N + lo - 1] === -1) lo--;
         while (hi + b.l < N && o[b.v ? (hi + b.l) * N + b.x : b.y * N + hi + b.l] === -1) hi++;
         const p0 = b.v ? e.clientY : e.clientX;
-        el.classList.add("drag"); sfx("tap");
+        el.classList.add("drag");
         const move = ev => { const d = ((b.v ? ev.clientY : ev.clientX) - p0) / cell; const np = Math.max(lo, Math.min(hi, start + d)); if (b.v) el.style.top = np * 100 / N + "%"; else el.style.left = np * 100 / N + "%"; el._np = np; };
         const up = () => {
           el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
