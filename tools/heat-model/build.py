@@ -88,6 +88,7 @@ horloge temps minute matin soir nuit printemps été automne calendrier
 """.split()
 myst, seen = [], set()
 for w in CURATED:
+    if w not in idx and w.replace("œ", "oe") in idx: w = w.replace("œ", "oe")
     if w not in idx and w in fmap: w = words[fmap[w]]
     if w in idx and w not in seen: myst.append(w); seen.add(w)
 print("Mystères absents du vocabulaire :", [w for w in CURATED if w not in idx])
