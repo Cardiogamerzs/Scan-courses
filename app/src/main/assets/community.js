@@ -46,7 +46,7 @@ const rpc = async (fn, args, create) => call("/rest/v1/rpc/" + fn, args, await s
 function store(code, r) {
   const prev = JSON.stringify(cache[code] || null);
   if (!r || r.status === "none" && !r.pending) delete cache[code];
-  else cache[code] = { s: r.status, t: r.text || "", p: r.people || 0, n: r.need || 2, q: r.pending || 0, rep: !!r.reported, at: Date.now() };
+  else cache[code] = { s: r.status, t: r.text || "", p: r.people || 0, n: r.need || 2, q: r.pending || 0, rep: !!r.reported, nm: r.name || "", at: Date.now() };
   lsSet(CACHE_KEY, cache);
   return prev !== JSON.stringify(cache[code] || null);
 }

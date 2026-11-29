@@ -172,8 +172,29 @@ function baby(p) {
 
 /* ---------- Régimes et préférences ---------- */
 const DIETS = ["vegetarian", "vegan", "glutenfree", "lactosefree", "palmfree", "porkfree", "soyfree", "sulfitefree", "nutfree", "peanutfree"];
+// Allergènes repérés dans le texte quand la base n'en fournit pas (composition tapée, lue en photo, relevée sur un site)
+const ALLERGEN_WORDS = [
+  ["gluten", /\b(ble|froment|seigle|orge|avoine|epeautre|kamut|gluten|wheat|rye|barley|oats?|spelt|malt)\b/],
+  ["milk", /\b(lait|laitiers?|lactose|lactoserum|beurre|creme|fromages?|yaourts?|caseinates?|caseine|milk|butter|cream|cheese|whey)\b/],
+  ["eggs", /\b(oeufs?|egg|eggs|albumine)\b/],
+  ["nuts", /\b(amandes?|noisettes?|noix|pistaches?|cajou|pecan|macadamia|almonds?|hazelnuts?|walnuts?|cashews?|pistachios?)\b/],
+  ["peanuts", /\b(arachides?|cacahuetes?|peanuts?)\b/],
+  ["soybeans", /\b(soja|soy|soya)\b/],
+  ["fish", /\b(poissons?|thon|saumon|cabillaud|anchois|sardines?|maquereau|fish|tuna|salmon)\b/],
+  ["crustaceans", /\b(crevettes?|crabes?|homard|langoustines?|crustaces|shrimps?|prawns?)\b/],
+  ["molluscs", /\b(moules?|huitres?|calamars?|seiches?|poulpe|escargots?|mollusques)\b/],
+  ["celery", /\b(celeri|celery)\b/], ["mustard", /\b(moutarde|mustard)\b/], ["sesame-seeds", /\b(sesame)\b/],
+  ["sulphur-dioxide-and-sulphites", /\b(sulfites?|sulphites?|anhydride sulfureux|disulfite|metabisulfite)\b/], ["lupin", /\b(lupin)\b/]
+];
+function allergensInText(ing) {
+  const x = String(ing || "").toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/sans (gluten|lactose|lait|oeufs?)/g, " ").replace(/peut contenir.*$|traces? (eventuelles? )?de.*$|may contain.*$/g, " ");
+  return ALLERGEN_WORDS.filter(([, re]) => re.test(x)).map(([k]) => "en:" + k);
+}
+function allergensOf(p) { return (p.all || []).length || !p.ing || p.ing === "x" ? p.all || [] : allergensInText(p.ing); }
 function dietChecks(p) {
-  const ana = p.ana || [], all = (p.all || []).concat(p.tr || []).join(" "), txt = text(p);
+  const ana = (p.ana || []).length || !p.ing ? p.ana || [] : (/palme|palmiste|\bpalm\b/i.test(p.ing) ? ["en:palm-oil"] : ["en:palm-oil-free"]);
+  const all = allergensOf(p).concat(p.tr || []).join(" "), txt = text(p);
   const yes = "yes", no = "no", unk = "unknown";
   const from = (pos, neg) => ana.includes(pos) ? yes : ana.includes(neg) ? no : unk;
   return {
@@ -253,7 +274,7 @@ function healthAdjust(p) {
     if (/partiellement hydrog|partially hydrogenated/i.test(p.ing || "")) out.push({ key: "trans", lv: "high", pen: 15 });
   }
   const mine = new Set((HEALTH.allergens || []).map(a => "en:" + a));
-  const has = (p.all || []).filter(a => mine.has(a));
+  const has = allergensOf(p).filter(a => mine.has(a));
   if (has.length) out.push({ key: "allergen", lv: "high", cap: 0, list: has.map(a => a.slice(3)) });
   const tr = (p.tr || []).filter(a => mine.has(a) && !has.includes(a));
   if (tr.length) out.push({ key: "traces", lv: "mid", pen: 0, list: tr.map(a => a.slice(3)) });
@@ -349,6 +370,6 @@ function scoreCosmetic(p) {
   return { score: Math.max(0, Math.round(s)), found: f };
 }
 
-root.FoodRules = { scorePet, setHealth, healthAdjust, ADDITIVES, NUTRI_LIMITS, isDrink, level, kcalLevel, protLevel, fibLevel, additivesOf, pregnancy, baby, DIETS, dietChecks,
+root.FoodRules = { scorePet, setHealth, healthAdjust, ADDITIVES, NUTRI_LIMITS, isDrink, level, kcalLevel, protLevel, fibLevel, additivesOf, pregnancy, baby, DIETS, dietChecks, allergensOf, allergensInText,
   scoreFood, scoreClass, DEFAULT_WEIGHTS, PRESETS, isOrganic, nutritionSub, additivesSub, scoreCosmetic, cosmeticIngredients };
 })(typeof window !== "undefined" ? window : globalThis);

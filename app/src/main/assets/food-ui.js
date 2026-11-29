@@ -227,7 +227,14 @@ async function openProduct(code, hint) {
   current = { loading: true, code, name: hint && hint.name };
   productTab = "health"; go("product");
   const p = await D.findProduct(code);
-  if (!p) { current = { missing: true, code }; if (ctx.view() === "product") ctx.render(); return; }
+  if (!p) {
+    current = { missing: true, code }; if (ctx.view() === "product") ctx.render();
+    // Produit inconnu partout : peut-être déjà ajouté (et validé) par d'autres utilisateurs de Sovée
+    if (window.Community && Community.enabled() && await Community.refresh(code) && current && current.missing && current.code === code) {
+      const q = await D.findProduct(code); if (q && current.code === code) { current = q; addHistory(q, scoreOf(q)); if (ctx.view() === "product") ctx.render(); }
+    }
+    return;
+  }
   current = p; const sc = scoreOf(p); addHistory(p, sc);
   if (ctx.track) ctx.track("scan", { code: p.code, type: p.type, score: sc, risky: p.type === "food" && foodAdditives(p).some(a => a.band === "risk"), bio: p.type === "food" && R.isOrganic(p) });
   if (ctx.view() === "product") ctx.render();
@@ -245,9 +252,12 @@ VIEWS.product = rootEl => {
   if (p.missing) {
     wrap.append(h("header", {}, header(t("f_unknown"), { back: true })),
       h("div", { className: "soon" }, h("p", { textContent: t("f_unknownTxt", p.code), style: "margin:0" })));
-    const add = h("button", { type: "button", className: "btn primary full", style: "margin-top:12px", textContent: "🧴 " + t("u_isCosmetic") });
+    // Aliment ou cosmétique : l'utilisateur choisit et complète la fiche lui-même
+    const food = h("button", { type: "button", className: "btn primary full", textContent: "🍎 " + t("uf_isFood") });
+    food.onclick = () => foodEditor(p.code);
+    const add = h("button", { type: "button", className: "btn full", textContent: "🧴 " + t("u_isCosmetic") });
     add.onclick = () => inciEditor(p.code, "", "", true);
-    wrap.append(add);
+    wrap.append(h("div", { className: "row col", style: "margin-top:12px" }, food, add), h("p", { className: "notice", textContent: t("uf_unknownHelp") }));
     return;
   }
   if (p.type === "pet") return petView(wrap, p);
@@ -463,10 +473,24 @@ function healthTab(body, p, sc) {
     body.append(h("div", { className: "unknownbox" }, h("b", { textContent: "❔ " + t("u_noInfoTitle") }), h("p", { textContent: t("u_noInfoTxt") })));
     const off = h("button", { type: "button", className: "btn full", textContent: "🌍 " + t("u_completeOff") });
     off.onclick = () => ctx.openUrl("https://world.openfoodfacts.org/product/" + encodeURIComponent(p.code));
+    const fd = h("button", { type: "button", className: "btn primary full", textContent: "🍎 " + t("uf_isFood") });
+    fd.onclick = () => foodEditor(p.code, p);
     const cos = h("button", { type: "button", className: "btn full", textContent: "🧴 " + t("u_isCosmetic") });
     cos.onclick = () => inciEditor(p.code, p.name, "", true);
-    body.append(h("div", { className: "row col" }, cos, off));
+    body.append(h("div", { className: "row col" }, fd, cos, off));
     return;
+  }
+  // Fiche d'aliment créée (ou complétée) par l'utilisateur
+  if (p.userFood) {
+    const ed = h("button", { type: "button", className: "linkbtn", textContent: t("u_edit") }); ed.onclick = () => foodEditor(p.code, p);
+    body.append(h("div", { className: "userinci" }, h("span", { textContent: "✍️ " + t(p.userFoodMerged ? "uf_completed" : "uf_yours") }), ed));
+    if (!p.userFoodMerged) {
+      const off = h("button", { type: "button", className: "linkbtn", textContent: "🌍 " + t("uf_toOff") });
+      off.onclick = () => ctx.openUrl("https://world.openfoodfacts.org/cgi/product.pl?type=add&code=" + encodeURIComponent(p.code));
+      body.append(h("p", { className: "sub", style: "margin:4px 0 10px" }, h("span", { textContent: t("uf_offHelp") + " " }), off));
+    }
+  } else if (p.commIng && !p.brand && !(p.n && p.n.kcal != null) && !p.qty && !p.cats.length) {
+    body.append(h("p", { className: "notice", textContent: "👥 " + t("uf_fromCommunity") }));
   }
   const bad = [], good = [];
   const adds = foodAdditives(p);
@@ -516,7 +540,7 @@ function healthTab(body, p, sc) {
   adds.filter(a => a.band === "risk" || a.band === "limited").forEach(a => watch.push({ ic: a.band === "risk" ? "⚠️" : "🟡", title: a.code + " · " + a.name, sub: (a.tags.map(tagLabel).filter(Boolean).join(" · ") || a.fnName), lv: a.band === "risk" ? LV.high : "#f2c200", open: () => additiveSheet(a) }));
   if (A && p.ing && p.ing !== "x") A.watchIngredients(p.ing).forEach(w => watch.push({ ic: "🔎", title: w.title, sub: t("rl_" + (w.lv === "high" || w.lv === "mod" ? "mod" : "low")), lv: w.lv === "high" ? LV.high : w.lv === "mod" ? LV.mid : "#f2c200", det: w }));
   if (A && p.nova === 4) watch.push({ ic: "🏭", title: A.UPF.title, sub: t("rl_mod"), lv: LV.mid, det: A.UPF });
-  const allg = (p.all || []).map(x => x.replace(/^[a-z]{2}:/, "").replace(/-/g, " "));
+  const allg = R.allergensOf(p).map(x => x.replace(/^[a-z]{2}:/, "").replace(/-/g, " "));
   const trc = (p.tr || []).map(x => x.replace(/^[a-z]{2}:/, "").replace(/-/g, " "));
   if (allg.length) watch.push({ ic: "🌼", title: t("w_allergens"), sub: allg.map(allergenName).join(", "), lv: LV.mid });
   if (trc.length) watch.push({ ic: "🌼", title: t("w_traces"), sub: trc.map(allergenName).join(", "), lv: "#f2c200" });
@@ -743,21 +767,108 @@ function inciEditor(code, name, initial, askName, brand, food) {
       const txt = cleanInci(ta.value);
       if ((txt.match(/,/g) || []).length < 2) { status.textContent = t("u_tooShort"); return; }
       D.setUserInci(code, txt, nameIn ? nameIn.value.trim() : name);
-      if (C && share.checked) {
-        const bad = C.check(txt);
-        if (!ocrText) toast(t("cm_notPhoto"));
-        else if (C.similarity(txt, ocrText) < 0.8) toast(t("cm_tooEdited"));
-        else if (bad) toast(t("cm_notShared") + t("cm_bad_" + bad));
-        else C.submit(code, txt, nameIn ? nameIn.value.trim() : name).then(r => {
-          const e = r && r.error || "";
-          toast(r && r.ok ? t("cm_sent_" + r.result) : e.startsWith("bad_text:") ? t("cm_notShared") + t("cm_bad_" + e.slice(9)) : t("cm_e_" + e) || t("cm_e_net"));
-          if (current && current.code === code && ctx.view() === "product") ctx.render();
-        });
-      }
+      if (C && share.checked) shareIng(C, code, txt, ocrText, nameIn ? nameIn.value.trim() : name);
       closeSheet(); openProduct(code);
     };
     sh.append(ok);
     if (initial) { const del = h("button", { type: "button", className: "btn full", style: "margin-top:8px", textContent: t("u_removeInci") }); del.onclick = () => { D.setUserInci(code, ""); closeSheet(); openProduct(code); }; sh.append(del); }
+  });
+}
+// Envoi à la communauté : seulement une liste lue sur une photo de l'étiquette, peu retouchée
+function shareIng(C, code, txt, ocrText, name) {
+  const bad = C.check(txt);
+  if (!ocrText) toast(t("cm_notPhoto"));
+  else if (C.similarity(txt, ocrText) < 0.8) toast(t("cm_tooEdited"));
+  else if (bad) toast(t("cm_notShared") + t("cm_bad_" + bad));
+  else C.submit(code, txt, name).then(r => {
+    const e = r && r.error || "";
+    toast(r && r.ok ? t("cm_sent_" + r.result) : e.startsWith("bad_text:") ? t("cm_notShared") + t("cm_bad_" + e.slice(9)) : t("cm_e_" + e) || t("cm_e_net"));
+    if (current && current.code === code && ctx.view() === "product") ctx.render();
+  });
+}
+/* Valeurs nutritionnelles lues sur la photo du tableau (pour 100 g / 100 ml : première valeur de chaque ligne) */
+function parseNutrition(raw) {
+  const x = (raw || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/(\d),(\d)/g, "$1.$2").replace(/\s+/g, " ");
+  const out = {};
+  const grab = (k, re) => { const m = x.match(re); if (m) { const v = parseFloat(m[1]); if (!isNaN(v) && v < 1000) out[k] = v; } };
+  grab("kcal", /(\d+(?:\.\d+)?)\s*kcal/);
+  grab("sat", /(?:dont |of which )?(?:acides gras )?satur\w*[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
+  grab("fat", /(?:matieres grasses|lipides|graisses|fat)\b(?! satur)[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
+  grab("sug", /(?:dont |of which )?sucres?\b[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
+  grab("fib", /fibres?(?: alimentaires)?[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
+  grab("prot", /proteines?[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
+  grab("salt", /\bsel\b[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
+  return out;
+}
+/* Fiche d'un aliment absent de toutes les bases : nom, valeurs nutritionnelles et composition (photo ou saisie) */
+function foodEditor(code, p) {
+  const uf = D.userFood()[code] || {}, ui = D.userInci()[code];
+  openSheet(sh => {
+    sh.append(h("h2", { textContent: "🍎 " + t("uf_title") }), h("p", { className: "sub", textContent: t("uf_help") }));
+    const inp = (ph, v, type) => h("input", { type: type || "text", value: v == null ? "" : v, placeholder: ph });
+    const nameIn = inp(t("uf_name"), uf.name || p && p.name || ""), brandIn = inp(t("uf_brand"), uf.brand || p && p.brand || ""), qtyIn = inp(t("uf_qty"), uf.qty || p && p.qty || "");
+    const drink = h("input", { type: "checkbox", checked: !!uf.drink });
+    sh.append(h("div", { className: "f" }, nameIn), h("div", { className: "f" }, brandIn), h("div", { className: "f" }, qtyIn),
+      h("label", { className: "toggle" }, h("span", { textContent: "🥤 " + t("uf_drink") }), drink));
+    // Valeurs nutritionnelles
+    const status = h("p", { className: "sub" });
+    let ocrMode = "", ocrText = "";
+    const n0 = uf.n || {}, nIn = {};
+    const grid = h("div", { className: "nutgrid", style: "display:grid;grid-template-columns:1fr 1fr;gap:8px" });
+    ["kcal", "fat", "sat", "sug", "salt", "fib", "prot"].forEach(k => {
+      nIn[k] = h("input", { type: "number", inputMode: "decimal", step: "any", min: "0", value: n0[k] == null ? "" : n0[k], placeholder: k === "kcal" ? "kcal" : "g" });
+      grid.append(h("label", { className: "f", style: "margin:0" }, h("small", { textContent: t(k === "sug" ? "n_sugar" : "n_" + k) }), nIn[k]));
+    });
+    sh.append(h("h3", { className: "sect", textContent: "📊 " + t("uf_nutTitle") }), h("p", { className: "sub", textContent: t("uf_nutHelp") }));
+    // Composition
+    const ta = h("textarea", { rows: 5, value: ui && ui.n !== "@off-photo" ? ui.t : "", placeholder: "Sucre, huile de palme, noisettes 13 %, lait écrémé en poudre, émulsifiant : lécithines (E322)…" });
+    if (NATIVE && NATIVE.ocrPhoto) {
+      window.onOcr = (text, err) => {
+        if (!(text && text.trim())) { status.textContent = err === "cancel" ? "" : t("u_ocrFail"); return; }
+        if (ocrMode === "nut") {
+          const v = parseNutrition(text), ks = Object.keys(v);
+          ks.forEach(k => { nIn[k].value = v[k]; });
+          status.textContent = ks.length ? "✓ " + t("uf_nutRead", ks.length) : t("uf_nutFail");
+        } else { ta.value = ocrText = cleanInci(text); status.textContent = "✓ " + t("u_ocrOk"); }
+      };
+      const nutCam = h("button", { type: "button", className: "btn", textContent: "📷 " + t("uf_nutPhoto") });
+      nutCam.onclick = () => { ocrMode = "nut"; status.textContent = t("u_reading"); NATIVE.ocrPhoto(false); };
+      sh.append(h("div", { className: "row" }, nutCam));
+    }
+    sh.append(grid, h("h3", { className: "sect", textContent: "🧾 " + t("f_ingredients") }));
+    if (NATIVE && NATIVE.ocrPhoto) {
+      const cam = h("button", { type: "button", className: "btn primary", textContent: "📷 " + t("u_takePhoto") });
+      const gal = h("button", { type: "button", className: "btn", textContent: "🖼️ " + t("u_fromGallery") });
+      cam.onclick = () => { ocrMode = "ing"; status.textContent = t("u_reading"); NATIVE.ocrPhoto(false); };
+      gal.onclick = () => { ocrMode = "ing"; status.textContent = t("u_reading"); NATIVE.ocrPhoto(true); };
+      sh.append(h("div", { className: "row" }, cam, gal));
+    }
+    sh.append(status, h("div", { className: "f" }, ta), h("p", { className: "notice", textContent: t("u_checkText") }));
+    const C = /^\d{6,14}$/.test(String(code)) && window.Community && Community.enabled() ? Community : null;
+    let share = null;
+    if (C) {
+      share = h("input", { type: "checkbox", checked: true });
+      sh.append(h("label", { className: "toggle" }, h("span", { textContent: t("cm_share") }), share), h("p", { className: "sub", textContent: t("cm_shareHelp") }));
+    }
+    const ok = h("button", { type: "button", className: "btn primary full", textContent: "✨ " + t("u_analyse") });
+    ok.onclick = () => {
+      const name = nameIn.value.trim(), txt = cleanInci(ta.value), n = {};
+      Object.keys(nIn).forEach(k => { const v = parseFloat(String(nIn[k].value).replace(",", ".")); if (!isNaN(v) && v >= 0) n[k] = v; });
+      if (!name && !(p && p.name)) { status.textContent = t("uf_needName"); nameIn.focus(); return; }
+      if (txt && (txt.match(/,/g) || []).length < 2 && txt.split(/\s+/).length > 3) { status.textContent = t("u_tooShort"); return; }
+      if (!txt && !Object.keys(n).length) { status.textContent = t("uf_needData"); return; }
+      D.setUserFood(code, { name, brand: brandIn.value.trim(), qty: qtyIn.value.trim(), drink: drink.checked ? 1 : 0, n, at: Date.now() });
+      if (txt) D.setUserInci(code, txt, name); else if (ui && ui.n !== "@off-photo") D.setUserInci(code, "");
+      if (txt && C && share.checked) shareIng(C, code, txt, ocrText, name);
+      if (ctx.track) ctx.track("addFood", { code });
+      closeSheet(); openProduct(code);
+    };
+    sh.append(ok);
+    if (uf.at) {
+      const del = h("button", { type: "button", className: "btn full", style: "margin-top:8px", textContent: t("uf_remove") });
+      del.onclick = () => { D.setUserFood(code, null); if (ui && ui.n !== "@off-photo") D.setUserInci(code, ""); closeSheet(); openProduct(code); };
+      sh.append(del);
+    }
   });
 }
 function reportSheet(code) {

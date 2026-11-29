@@ -200,7 +200,7 @@ declare me uuid := auth.uid(); l comm_lists; mine comm_lists; others int; need i
 begin
   select * into l from comm_lists where code = p_code and status in ('validated','review') order by id limit 1;
   if found and l.status = 'validated' then
-    return json_build_object('status', 'validated', 'text', l.txt, 'people', comm_people(l.id), 'need', need,
+    return json_build_object('status', 'validated', 'text', l.txt, 'name', l.name, 'people', comm_people(l.id), 'need', need,
       'reported', me is not null and exists (select 1 from comm_reports where list_id = l.id and uid = me));
   end if;
   if me is not null then
