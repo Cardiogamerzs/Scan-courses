@@ -13,9 +13,14 @@ const isoDay = (d = new Date()) => { const x = new Date(d); x.setMinutes(x.getMi
 const en = () => settings.lang === "en";
 const nameOf = it => en() ? it.en : it.fr;
 
-// Tenue par défaut : celle du dessin d'origine (bandeau de sport, baskets blanches)
-settings.sovee = Object.assign({ sex: "m", hat: "hat_headband", glasses: null, mous: null, top: null, pants: null, shoes: "sh_sneakers", badge: null, color: "co_red" }, settings.sovee || {});
+// Tenue de base : la tenue de sport du dessin d'origine (bandeau, lunettes de soleil, gourde, baskets blanches)
+settings.sovee = Object.assign({}, D.BASE, settings.sovee || {});
 const O = settings.sovee;
+if (!O.v2) { // passage à la tenue de sport de base pour ceux qui avaient déjà ouvert le module
+  if (!O.glasses) O.glasses = "gl_sun";
+  if (!O.hand) O.hand = "ha_bottle";
+  O.v2 = 1; saveSettings();
+}
 window.__soveeOutfit = O;
 
 /* ================= Jours d'utilisation ================= */
@@ -121,7 +126,7 @@ function stageEl() {
   const name = h("b", { className: "drname" });
   const upd = () => { pic.innerHTML = D.draw(O, 220, { mood: "happy" }); name.textContent = O.sex === "f" ? "Sovée ♀" : "Sovée ♂"; };
   const rnd = h("button", { type: "button", className: "btn small", textContent: "🎲 " + t("dr_random") });
-  const clr = h("button", { type: "button", className: "btn small", textContent: "↺ " + t("dr_reset") });
+  const clr = h("button", { type: "button", className: "btn small", textContent: "🏃 " + t("dr_reset") });
   el.append(pic, name, h("div", { className: "drbtns" }, rnd, clr));
   return { el, upd, rnd, clr };
 }
@@ -198,13 +203,13 @@ VIEWS.dress = root => {
   };
   stage.rnd.onclick = () => {
     const own = D.ITEMS.filter(it => unlocked(it, S));
-    ["hat", "glasses", "mous", "top", "pants", "shoes", "badge", "color"].forEach(k => {
+    ["hat", "glasses", "mous", "top", "pants", "shoes", "hand", "badge", "color"].forEach(k => {
       const pool = own.filter(it => it.cat === k);
       O[k] = pool.length && (k === "color" || Math.random() < 0.75) ? pool[Math.floor(Math.random() * pool.length)].id : (k === "color" ? "co_red" : null);
     });
     save(); drawRight();
   };
-  stage.clr.onclick = () => { ["hat", "glasses", "mous", "top", "pants", "badge"].forEach(k => { O[k] = null; }); O.shoes = "sh_sneakers"; save(); drawRight(); };
+  stage.clr.onclick = () => { Object.keys(D.BASE).forEach(k => { if (k !== "sex" && k !== "color") O[k] = D.BASE[k]; }); save(); drawRight(); };
   stage.upd(); drawRight();
 
   // Prochaines récompenses : les objets verrouillés les plus proches

@@ -170,6 +170,21 @@ const SHOES = {
   astro: shoes("#e9ecef", "#868e96", cx => R(cx - 12, 220, 22, 3, "#4dabf7"))
 };
 
+/* ---------------- Dans la main (main gauche en 16,166) ---------------- */
+const HAND = {
+  bottle: R(6, 136, 21, 50, "#8ce99a", 2.5, 6) + R(9, 128, 15, 10, "#2f9e44", 2, 3) + R(6, 150, 21, 22, "#69db7c", 0) + P("M12 166 Q16 154 22 160 Q20 168 12 166 Z", "#fff") + P("M13 165 L20 159", "none", 0, ' stroke="#69db7c" stroke-width="1.4"') + R(6, 136, 21, 50, "none", 2.5, 6),
+  apple: P("M16 148 Q4 140 4 156 Q6 176 16 172 Q26 176 28 156 Q28 140 16 148 Z", "#e03131", 2.2) + P("M16 148 Q16 140 19 136", "none", 0, ' stroke="#5c3a21" stroke-width="2.5"') + P("M18 140 Q26 134 28 140 Q22 144 18 140 Z", "#40c057", 1.5),
+  carrot: P("M10 140 L22 140 L16 190 Z", "#fd7e14", 2.2) + P("M12 150 h5 M13 160 h4 M14 170 h3", "none", 0, ' stroke="#d9480f" stroke-width="1.5"') + P("M16 140 Q8 126 10 120 Q16 130 16 140 Q16 124 22 118 Q22 132 16 140", "#40c057", 1.5),
+  dumbbell: R(-2, 163, 36, 6, "#868e96", 2, 3) + R(-6, 152, 9, 28, "#343a40", 2, 3) + R(29, 152, 9, 28, "#343a40", 2, 3),
+  racket: P("M16 168 L16 140", "none", 0, ' stroke="#2b1418" stroke-width="5" stroke-linecap="round"') + E(16, 120, 15, 20, "#ffe066", 2.5) + E(16, 120, 11, 16, "none", 0, ' stroke="#ced4da" stroke-width="1"') + P("M6 112 H26 M5 120 H27 M6 128 H26 M10 104 V136 M16 101 V139 M22 104 V136", "none", 0, ' stroke="#adb5bd" stroke-width="1"') + C(34, 140, 5, "#c0eb75", 1.5),
+  fork: P("M16 192 V146", "none", 0, ' stroke="#adb5bd" stroke-width="5" stroke-linecap="round"') + P("M8 128 V140 Q8 148 16 148 Q24 148 24 140 V128 M13 128 V142 M19 128 V142", "none", 0, ' stroke="#adb5bd" stroke-width="3" stroke-linecap="round"'),
+  baguette: P("M2 194 L30 120 Q34 114 30 112 Q26 112 24 118 L-2 192 Q0 198 2 194 Z", "#e8a85c", 2.2) + P("M12 160 l8 -4 M16 148 l8 -4 M20 136 l8 -4 M8 172 l8 -4", "none", 0, ' stroke="#b0702a" stroke-width="2" stroke-linecap="round"'),
+  book: R(0, 146, 32, 38, "#4263eb", 2.5, 3) + R(4, 150, 24, 30, "#748ffc", 0, 2) + TX(16, 170, 11, "📖", "#fff", 400),
+  balloon: P("M16 160 Q20 120 30 92", "none", 0, ' stroke="#495057" stroke-width="1.2"') + '<path transform="translate(14 64) scale(.28)" d="' + HEART + '" fill="#f06595" stroke="#2b1418" stroke-width="8"/>',
+  bouquet: P("M12 184 L16 160 L20 184 Z", "#40c057", 2) + [[8, 150, "#ff8787"], [24, 150, "#ffd43b"], [16, 142, "#f783ac"], [6, 138, "#74c0fc"], [26, 138, "#ffa94d"]].map(([x, y, c]) => C(x, y, 6, c, 1.5) + C(x, y, 2, "#fff3bf")).join(""),
+  trophy: P("M4 140 H28 V148 Q28 164 16 166 Q4 164 4 148 Z", "#fcc419", 2.2) + P("M4 144 Q-4 144 -2 152 Q2 158 6 156 M28 144 Q36 144 34 152 Q30 158 26 156", "none", 0, ' stroke="#2b1418" stroke-width="2"') + R(12, 166, 8, 8, "#fcc419", 2) + R(6, 174, 20, 7, "#a87800", 2, 2)
+};
+
 /* ---------------- Badges ultimes (sur le torse) ---------------- */
 // Médaille dessinée + emoji, posée sur la poitrine.
 function badge(emo, ring) { return C(100, 155, 11.5, ring || "#fcc419", 2) + C(100, 155, 8.5, "#fff") + EMO(100, 155.5, 11, emo); }
@@ -205,8 +220,8 @@ const ITEMS = [
   ["hat_astro", "hat", "Casque d'astronaute", "Astronaut helmet", "astro", ["streak", 60]],
   ["hat_crown", "hat", "Couronne", "Crown", "crown", ["eq", 30]],
   // Lunettes
-  ["gl_round", "glasses", "Lunettes rondes", "Round glasses", "round", ["free"]],
-  ["gl_sun", "glasses", "Lunettes de soleil", "Sunglasses", "sun", ["streak", 2]],
+  ["gl_round", "glasses", "Lunettes rondes", "Round glasses", "round", ["streak", 2]],
+  ["gl_sun", "glasses", "Lunettes de soleil", "Sunglasses", "sun", ["free"]],
   ["gl_nerd", "glasses", "Grosses lunettes", "Nerd glasses", "nerd", ["scan", 50]],
   ["gl_heart", "glasses", "Lunettes cœur", "Heart glasses", "heart", ["eq", 1]],
   ["gl_star", "glasses", "Lunettes étoiles", "Star glasses", "star", ["wins", 2]],
@@ -281,6 +296,18 @@ const ITEMS = [
   ["sh_astro", "shoes", "Bottes lunaires", "Moon boots", "astro", ["streak", 60]],
   ["sh_gold", "shoes", "Baskets en or", "Golden trainers", "gold", ["eq", 50]],
   // Couleur du cœur
+  // Dans la main
+  ["ha_bottle", "hand", "Gourde de sport", "Sports bottle", "bottle", ["free"]],
+  ["ha_apple", "hand", "Pomme", "Apple", "apple", ["fl", 1]],
+  ["ha_carrot", "hand", "Carotte", "Carrot", "carrot", ["veg", 1]],
+  ["ha_balloon", "hand", "Ballon cœur", "Heart balloon", "balloon", ["streak", 4]],
+  ["ha_dumbbell", "hand", "Haltère", "Dumbbell", "dumbbell", ["move", 5]],
+  ["ha_book", "hand", "Livre de recettes", "Recipe book", "book", ["days", 8]],
+  ["ha_baguette", "hand", "Baguette", "Baguette", "baguette", ["shop", 10]],
+  ["ha_racket", "hand", "Raquette de tennis", "Tennis racket", "racket", ["move", 12]],
+  ["ha_fork", "hand", "Fourchette géante", "Giant fork", "fork", ["recipe", 15]],
+  ["ha_bouquet", "hand", "Bouquet de fleurs", "Bunch of flowers", "bouquet", ["eq", 4]],
+  ["ha_trophy", "hand", "Trophée", "Trophy", "trophy", ["wins", 4]],
   ["co_red", "color", "Rouge d'origine", "Original red", "red", ["free"]],
   ["co_pink", "color", "Rose", "Pink", "pink", ["days", 3]],
   ["co_blue", "color", "Bleu", "Blue", "blue", ["streak", 5]],
@@ -327,8 +354,8 @@ const ITEMS = [
   ["bd_cardio", "badge", "Cœur de champion", "Champion's heart", ["🫀", "#ff8787"], ["eq", 100]]
 ].map(([id, cat, fr, en, art, need]) => ({ id, cat, fr, en, art, need }));
 // Cadrage des vignettes : on zoome sur la partie du corps concernée
-const THUMB = { hat: "16 -14 168 112", glasses: "44 70 112 64", mous: "50 84 100 76", top: "0 64 200 170", pants: "40 136 120 112", shoes: "52 192 96 54", badge: "72 128 56 56" };
-const CATS = [["sex", "🚻"], ["hat", "🎩"], ["glasses", "🕶️"], ["mous", "🥸"], ["top", "👕"], ["pants", "👖"], ["shoes", "👟"], ["badge", "🏅"], ["color", "🎨"]];
+const THUMB = { hand: "-10 84 64 116", hat: "16 -14 168 112", glasses: "44 70 112 64", mous: "50 84 100 76", top: "0 64 200 170", pants: "40 136 120 112", shoes: "52 192 96 54", badge: "72 128 56 56" };
+const CATS = [["sex", "🚻"], ["hat", "🎩"], ["glasses", "🕶️"], ["mous", "🥸"], ["top", "👕"], ["pants", "👖"], ["shoes", "👟"], ["hand", "🧴"], ["badge", "🏅"], ["color", "🎨"]];
 const byId = {}; ITEMS.forEach(x => { byId[x.id] = x; });
 
 /* ---------------- Dessin complet ---------------- */
@@ -357,7 +384,9 @@ function draw(o, size, opt) {
   // Bras + gants blancs
   g += limb(ARM_L, dark) + limb(ARM_R, dark);
   if (top && top.sl) g += top.sl;
-  g += C(16, 166, 8.5, "#fff", 2.5) + C(184, 166, 8.5, "#fff", 2.5);
+  const hd = HAND[art(o.hand)]; if (hd) g += hd;
+  // Main gauche qui tient l'objet, main droite qui lève le pouce (comme sur le dessin d'origine)
+  g += C(16, 166, 8.5, "#fff", 2.5) + P("M183 160 Q181 148 186 146 Q190 147 189 158", "#fff", 2.2) + C(184, 166, 8.5, "#fff", 2.5) + P("M180 162 h7 M180 167 h7", "none", 0, ' stroke="' + OUT + '" stroke-width="1.4"');
   // Le cœur
   g += '<path transform="' + HT + '" d="' + HEART + '" fill="url(#g' + id + ')"/>';
   if (top) g += '<g clip-path="url(#c' + id + ')">' + top.body + "</g>";
@@ -388,14 +417,16 @@ function draw(o, size, opt) {
   return '<svg class="sovee-dress" width="' + s + '" height="' + Math.round(s * vb[3] / vb[2]) + '" viewBox="' + vb.join(" ") + '" aria-hidden="true"><defs>' + fill +
     '<clipPath id="c' + id + '"><path transform="' + HT + '" d="' + HEART + '"/></clipPath></defs>' + g + "</svg>";
 }
+// Tenue de base : la tenue de sport du dessin d'origine (bandeau, lunettes de soleil, gourde, baskets blanches)
+const BASE = { sex: "m", hat: "hat_headband", glasses: "gl_sun", mous: null, top: null, pants: null, shoes: "sh_sneakers", hand: "ha_bottle", badge: null, color: "co_red" };
 // Sovée homme roi / Sovée femme reine (pour les jeux)
 const king = (size, extra) => draw(Object.assign({ sex: "m", hat: "hat_crown", top: "top_suit", pants: "pa_suit", shoes: "sh_black" }, extra || {}), size);
 const queen = (size, extra) => draw(Object.assign({ sex: "f", hat: "hat_crown", top: "top_gala", shoes: "sh_heels" }, extra || {}), size);
 // Tenue choisie par l'utilisateur (settings.sovee, rempli par dress-ui.js)
 function current(size, opt) {
   let o = {};
-  try { o = (JSON.parse(localStorage.getItem("sc-settings") || "{}") || {}).sovee || {}; } catch (e) {}
+  try { o = (JSON.parse(localStorage.getItem("sc-settings") || "{}") || {}).sovee || BASE; } catch (e) { o = BASE; }
   return draw(window.__soveeOutfit || o, size, opt);
 }
-window.SoveeDress = { draw, king, queen, current, ITEMS, CATS, THUMB, byId, HEART };
+window.SoveeDress = { draw, king, queen, current, ITEMS, CATS, THUMB, BASE, byId, HEART };
 })();
