@@ -12,34 +12,34 @@ SG.text({
   gd_must: "Capture is mandatory: take the most pieces", gd_queen: "Well done, your piece becomes Sovée, the queen 👑", gd_win: "Well done, you beat the pirates!", gd_lose: "The pirates won this time…",
   gd_draw: "Draw (25 moves without capture)", gd_pirateQueen: "Ouch, the pirate got a queen!"
 });
-const S = 10, DIRS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
-const inb = (r, c) => r >= 0 && r < S && c >= 0 && c < S;
+const S_ = 10, DIRS = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
+const inb = (r, c) => r >= 0 && r < S_ && c >= 0 && c < S_;
 // Cases : 1 = pion Sovée, 2 = dame Sovée, -1 = pion pirate, -2 = dame pirate ; Sovée monte (ligne 9 → 0)
-function start() { const b = new Array(S * S).fill(0); for (let r = 0; r < S; r++) for (let c = 0; c < S; c++) if ((r + c) % 2) { if (r < 4) b[r * S + c] = -1; else if (r > 5) b[r * S + c] = 1; } return b; }
+function start() { const b = new Array(S_ * S_).fill(0); for (let r = 0; r < S_; r++) for (let c = 0; c < S_; c++) if ((r + c) % 2) { if (r < 4) b[r * S_ + c] = -1; else if (r > 5) b[r * S_ + c] = 1; } return b; }
 function moves(b, s) {
   const caps = [], simple = [];
-  for (let i = 0; i < S * S; i++) {
+  for (let i = 0; i < S_ * S_; i++) {
     const p = b[i]; if (!p || Math.sign(p) !== s) continue;
-    const r0 = Math.floor(i / S), c0 = i % S, king = Math.abs(p) === 2;
+    const r0 = Math.floor(i / S_), c0 = i % S_, king = Math.abs(p) === 2;
     // Prises (recherche en profondeur ; les pions pris restent sur le plateau jusqu'à la fin de la rafle)
     const dfs = (r, c, taken, path) => {
       let ext = false;
       for (const [dr, dc] of DIRS) {
         if (king) {
           let rr = r + dr, cc = c + dc;
-          while (inb(rr, cc) && (b[rr * S + cc] === 0 || rr * S + cc === i)) { rr += dr; cc += dc; }
+          while (inb(rr, cc) && (b[rr * S_ + cc] === 0 || rr * S_ + cc === i)) { rr += dr; cc += dc; }
           if (!inb(rr, cc)) continue;
-          const k = rr * S + cc;
+          const k = rr * S_ + cc;
           if (Math.sign(b[k]) !== -s || taken.includes(k)) continue;
           let lr = rr + dr, lc = cc + dc;
-          while (inb(lr, lc) && (b[lr * S + lc] === 0 || lr * S + lc === i)) {
-            ext = true; dfs(lr, lc, taken.concat(k), path.concat(lr * S + lc));
+          while (inb(lr, lc) && (b[lr * S_ + lc] === 0 || lr * S_ + lc === i)) {
+            ext = true; dfs(lr, lc, taken.concat(k), path.concat(lr * S_ + lc));
             lr += dr; lc += dc;
           }
         } else {
           const mr = r + dr, mc = c + dc, lr = r + 2 * dr, lc = c + 2 * dc;
           if (!inb(lr, lc)) continue;
-          const k = mr * S + mc, l = lr * S + lc;
+          const k = mr * S_ + mc, l = lr * S_ + lc;
           if (Math.sign(b[k]) === -s && !taken.includes(k) && (b[l] === 0 || l === i)) { ext = true; dfs(lr, lc, taken.concat(k), path.concat(l)); }
         }
       }
@@ -50,7 +50,7 @@ function moves(b, s) {
     for (const [dr, dc] of DIRS) {
       if (!king && dr !== -s) continue;
       let rr = r0 + dr, cc = c0 + dc;
-      while (inb(rr, cc) && b[rr * S + cc] === 0) { simple.push({ path: [i, rr * S + cc], taken: [] }); if (!king) break; rr += dr; cc += dc; }
+      while (inb(rr, cc) && b[rr * S_ + cc] === 0) { simple.push({ path: [i, rr * S_ + cc], taken: [] }); if (!king) break; rr += dr; cc += dc; }
     }
   }
   if (caps.length) { const mx = Math.max(...caps.map(m => m.taken.length)); return caps.filter(m => m.taken.length === mx); }
@@ -59,15 +59,15 @@ function moves(b, s) {
 function apply(b, m) {
   const n = b.slice(), from = m.path[0], to = m.path[m.path.length - 1], p = n[from];
   n[from] = 0; m.taken.forEach(k => n[k] = 0);
-  const row = Math.floor(to / S);
-  n[to] = (p === 1 && row === 0) ? 2 : (p === -1 && row === S - 1) ? -2 : p;
+  const row = Math.floor(to / S_);
+  n[to] = (p === 1 && row === 0) ? 2 : (p === -1 && row === S_ - 1) ? -2 : p;
   return n;
 }
 function evalB(b) {
   let v = 0;
-  for (let i = 0; i < S * S; i++) {
+  for (let i = 0; i < S_ * S_; i++) {
     const p = b[i]; if (!p) continue;
-    const r = Math.floor(i / S), c = i % S;
+    const r = Math.floor(i / S_), c = i % S_;
     if (p === 1) v += 100 + (9 - r) * 3 + (c > 0 && c < 9 ? 2 : 0);
     else if (p === -1) v -= 100 + r * 3 + (c > 0 && c < 9 ? 2 : 0);
     else v += p > 0 ? 320 : -320;
@@ -102,75 +102,64 @@ function fresh() { st = { b: start(), turn: 1, quiet: 0, hist: [] }; last = null
 
 SG.add({
   key: "draughts", color: "linear-gradient(135deg,#c2255c,#1b1d26)", title: () => SG.t("gd_title"), sub: () => SG.t("gd_sub"),
-  render(body, G) {
-    const { h, t, art } = G;
+  render(S, G) {
+    const { h, t, art, sfx } = G;
     if (!st) { st = SG.get("draughts:game", null); if (!st || !st.b) fresh(); }
-    const status = h("div", { className: "gstatus" });
+    const talk = S.talk;
+    const [lc, dc] = G.board();
+    const capTop = h("div", { className: "gcap" }), capBot = h("div", { className: "gcap" });
     const board = h("div", { className: "dboard" });
     const cells = [];
-    for (let i = 0; i < S * S; i++) {
-      const r = Math.floor(i / S), c = i % S;
-      const cell = h("button", { type: "button", className: "dsq " + ((r + c) % 2 ? "dk" : "lt") });
-      if ((r + c) % 2) cell.onclick = () => tap(i); else cell.disabled = true;
+    for (let i = 0; i < S_ * S_; i++) {
+      const r = Math.floor(i / S_), c = i % S_;
+      const cell = h("div", { className: "dsq" }); cell.style.background = (r + c) % 2 ? dc : lc;
       cells.push(cell); board.append(cell);
     }
-    const talk = G.talker({ size: 54 });
+    S.main.append(h("div", { className: "dramarea" }, capTop, board, capBot));
     const pieceArt = p => p === 1 ? art.token("w", 40) : p === -1 ? art.token("b", 40)
-      : '<span class="dq ' + (p > 0 ? "w" : "b") + '">' + art.hero({ pirate: p < 0, gender: p > 0 ? "f" : "f", crown: true, legs: false, arms: "none", size: 40 }) + "</span>";
+      : '<span class="dq ' + (p > 0 ? "w" : "b") + '">' + art.hero({ pirate: p < 0, gender: "f", crown: true, legs: false, arms: "none", size: 40 }) + "</span>";
     function draw() {
-      const ms = st.turn === 1 && !busy ? moves(st.b, 1) : [];
+      const ms = st.turn === 1 && !busy && !st.done ? moves(st.b, 1) : [];
       const mine = sel >= 0 ? ms.filter(m => m.path[0] === sel) : [];
-      const movable = new Set(ms.map(m => m.path[0]));
+      const forced = ms[0] && ms[0].taken.length > 0, movable = new Set(ms.map(m => m.path[0]));
       cells.forEach((cell, i) => {
         const p = st.b[i];
         cell.innerHTML = p ? pieceArt(p) : "";
         cell.classList.toggle("sel", i === sel);
-        cell.classList.toggle("can", sel < 0 && movable.has(i) && ms[0] && ms[0].taken.length > 0);
+        cell.classList.toggle("can", sel < 0 && forced && movable.has(i));
         cell.classList.toggle("tgt", mine.some(m => m.path[m.path.length - 1] === i));
         cell.classList.toggle("last", !!last && last.includes(i));
-        cell.classList.toggle("gone", false);
       });
+      const cnt = v => st.b.filter(x => Math.sign(x) === v).length;
+      const lostW = 20 - cnt(1), lostB = 20 - cnt(-1);
+      capTop.innerHTML = lostW ? '<span class="cp">' + art.token("w", 20) + "</span><b>× " + lostW + "</b>" : "";
+      capBot.innerHTML = lostB ? '<span class="cp">' + art.token("b", 20) + "</span><b>× " + lostB + "</b>" : "";
     }
     function end() {
       const ms = moves(st.b, st.turn);
       if (ms.length && st.quiet < 50) return false;
-      st.done = true; save();
+      st.done = true; save(); draw();
       const win = !ms.length && st.turn === -1, lose = !ms.length && st.turn === 1;
       if (win) SG.win("draughts"); else if (lose) SG.lose("draughts"); else SG.draw("draughts");
       const msg = win ? t("gd_win") : lose ? t("gd_lose") : t("gd_draw");
-      status.textContent = msg; talk.say(msg, win ? "cheer" : lose ? "sad" : "wow", win ? "up" : "down");
-      setTimeout(() => G.finish({ won: win, title: win ? t("gm_won") : lose ? t("gm_lost") : t("gm_drawn"), text: msg,
-        art: win ? art.hero({ gender: "f", crown: true, mood: "cheer", arms: "up", size: 120 }) : art.hero({ pirate: true, gender: "f", crown: true, mood: "laugh", arms: "hips", size: 120 }),
-        again: () => { fresh(); G.rerender(); } }), 500);
+      talk.say(msg, win ? "cheer" : lose ? "sad" : "wow", win ? "up" : "down");
+      setTimeout(() => G.finish({ won: win ? true : lose ? false : undefined, title: win ? t("gm_won") : lose ? t("gm_lost") : t("gm_drawn"), text: msg,
+        art: win ? art.hero({ gender: "f", crown: true, mood: "cheer", arms: "up", size: 100 }) : art.hero({ pirate: true, gender: "f", crown: true, mood: "laugh", arms: "hips", size: 100 }),
+        again: () => { fresh(); G.rerender(); } }), 600);
       return true;
     }
     function doMove(m, who) {
-      const before = st.b, p = before[m.path[0]];
-      st.b = apply(before, m); st.turn = -st.turn; st.quiet = m.taken.length || Math.abs(p) === 1 ? 0 : st.quiet + 1;
+      const p = st.b[m.path[0]];
+      st.b = apply(st.b, m); st.turn = -st.turn; st.quiet = m.taken.length || Math.abs(p) === 1 ? 0 : st.quiet + 1;
       last = m.path.slice(); sel = -1;
+      sfx(m.taken.length ? "capture" : "move");
+      if (m.taken.length > 1) setTimeout(() => sfx("capture"), 110);
       const to = m.path[m.path.length - 1];
-      if (Math.abs(p) === 1 && Math.abs(st.b[to]) === 2) talk.say(who === 1 ? t("gd_queen") : t("gd_pirateQueen"), who === 1 ? "cheer" : "wow", who === 1 ? "up" : "down");
+      if (Math.abs(p) === 1 && Math.abs(st.b[to]) === 2) { sfx(who === 1 ? "promote" : "check"); talk.say(who === 1 ? t("gd_queen") : t("gd_pirateQueen"), who === 1 ? "cheer" : "wow", who === 1 ? "up" : "down"); }
       save();
     }
-    function tap(i) {
-      if (busy || st.turn !== 1 || st.done) return;
-      const ms = moves(st.b, 1);
-      if (sel >= 0) {
-        const m = ms.find(x => x.path[0] === sel && x.path[x.path.length - 1] === i);
-        if (m) {
-          st.hist.push({ b: st.b.slice(), quiet: st.quiet }); if (st.hist.length > 30) st.hist.shift();
-          doMove(m, 1); draw();
-          if (end()) return; think(); return;
-        }
-      }
-      if (st.b[i] > 0) {
-        if (!ms.some(m => m.path[0] === i)) { if (ms.length && ms[0].taken.length) { status.textContent = t("gd_must"); talk.say(t("gd_must"), "wow", "down"); } sel = -1; }
-        else sel = sel === i ? -1 : i;
-      } else sel = -1;
-      draw();
-    }
     function think() {
-      busy = true; status.textContent = t("gm_thinking"); draw();
+      busy = true; talk.say(t("gm_thinking"), "wow", "down"); draw();
       setTimeout(() => {
         if (!document.body.contains(board)) { busy = false; return; }
         const m = ai(st.b, level);
@@ -179,17 +168,38 @@ SG.add({
         draw();
         if (end()) return;
         const ms = moves(st.b, 1);
-        status.textContent = ms.length && ms[0].taken.length ? t("gd_must") : t("gm_yourTurn");
+        if (ms.length && ms[0].taken.length) talk.say(t("gd_must"), "wow", "down"); else talk.say(t("gm_yourTurn"), "happy", "thumb");
       }, 380);
     }
-    const undo = G.btn("↩️ " + t("gm_undo"), () => { if (busy || !st.hist.length) return; const p = st.hist.pop(); st.b = p.b; st.quiet = p.quiet; st.turn = 1; st.done = false; last = null; sel = -1; save(); draw(); status.textContent = t("gm_yourTurn"); });
-    const nw = G.btn("✨ " + t("gm_new"), () => { fresh(); G.rerender(); });
-    body.append(G.diff(level, k => { level = k; SG.set("draughts:lvl", k); G.rerender(); }), status, board, h("div", { className: "gbar" }, undo, nw), talk);
+    G.boardInput(board, S_, {
+      enabled: () => !busy && st.turn === 1 && !st.done,
+      pick: i => {
+        if (st.b[i] <= 0) return false;
+        const ms = moves(st.b, 1);
+        if (!ms.some(m => m.path[0] === i)) { if (ms.length && ms[0].taken.length) { talk.say(t("gd_must"), "wow", "down"); sfx("bad"); } return false; }
+        return true;
+      },
+      targets: i => moves(st.b, 1).filter(m => m.path[0] === i).map(m => m.path[m.path.length - 1]),
+      drop: (f, to) => {
+        const m = moves(st.b, 1).find(x => x.path[0] === f && x.path[x.path.length - 1] === to); if (!m) return;
+        st.hist.push({ b: st.b.slice(), quiet: st.quiet }); if (st.hist.length > 30) st.hist.shift();
+        doMove(m, 1); draw();
+        if (end()) return; think();
+      },
+      select: i => { sel = i; draw(); },
+      pieceHTML: i => pieceArt(st.b[i]),
+      lift: (i, on) => cells[i].classList.toggle("lifted", on)
+    });
+    S.diff = { cur: level, pick: k => { level = k; SG.set("draughts:lvl", k); G.rerender(); } };
+    S.options = sh => G.boardColors(sh, () => G.rerender());
+    S.fresh = () => { fresh(); G.rerender(); };
+    S.bar.append(
+      G.btn("↩️ " + t("gm_undo"), () => { if (busy || !st.hist.length) return; const p = st.hist.pop(); st.b = p.b; st.quiet = p.quiet; st.turn = 1; st.done = false; last = null; sel = -1; save(); draw(); sfx("move"); talk.say(t("gm_yourTurn"), "happy", "thumb"); }),
+      G.btn("✨ " + t("gm_new"), S.fresh));
     draw();
-    talk.say(t("gd_you"), "happy", "wave");
-    if (st.done) status.textContent = t("gm_new") + " ?";
+    if (st.done) talk.say(t("gm_new") + " ?", "happy", "thumb");
     else if (st.turn === -1) think();
-    else status.textContent = t("gm_yourTurn");
+    else talk.say(t("gm_yourTurn"), "happy", "thumb");
   }
 });
 })();

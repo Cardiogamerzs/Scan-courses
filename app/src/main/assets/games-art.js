@@ -13,8 +13,8 @@ function hero(o) {
   o = o || {};
   const id = "ga" + (++uid);
   const pirate = !!o.pirate, fem = o.gender === "f", s = o.size || 64, mood = o.mood || "happy";
-  const body = pirate ? (fem ? "#3b2a4d" : "#25262f") : "#e8333a";
-  const shade = pirate ? (fem ? "#22162e" : "#121219") : "#b71d2a";
+  const body = o.pink ? "#ff8cc6" : pirate ? (fem ? "#3b2a4d" : "#25262f") : "#e8333a";
+  const shade = o.pink ? "#d6338f" : pirate ? (fem ? "#22162e" : "#121219") : "#b71d2a";
   const hiOp = pirate ? 0.22 : 0.45;
   const legs = o.legs !== false;
   let g = "";
@@ -110,26 +110,21 @@ function token(side, size) {
   return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="27" r="21" fill="#000" opacity=".22"/><circle cx="25" cy="25" r="21" fill="' + c2 + '"/><circle cx="25" cy="23" r="19" fill="' + c1 + '"/><circle cx="25" cy="23" r="14" fill="none" stroke="' + ring + '" stroke-width="2" opacity=".7"/>' + mark + "</svg>";
 }
 
-// Pièces d'échecs « classiques » (tour, fou, cavalier) aux couleurs des équipes ; pion = petit cœur
-function piece(type, side, size) {
-  const s = size || 40, red = side === "w";
-  const fill = red ? "#ff6b78" : "#2c2e3a", stroke = red ? "#7a0f1c" : "#000", hi = red ? "#ffd6dc" : "#6d7186";
-  if (type === "k" || type === "q") return hero({ pirate: !red, gender: type === "q" ? "f" : "m", crown: true, glasses: red && type === "k", legs: false, arms: "none", size: s });
+// Pièces d'échecs : tour, fou, cavalier et pion classiques (blancs / noirs) ; roi et reine = Sovée ou les pirates
+function piece(type, side, size, opt) {
+  const s = size || 40, w = side === "w";
+  const fill = w ? "#fbfbf8" : "#34353d", stroke = w ? "#2a2a2a" : "#0d0d10", hi = w ? "#d9d9d2" : "#6a6c78";
+  if (type === "k" || type === "q") return hero({ pirate: !w, gender: type === "q" ? "f" : "m", crown: true, glasses: w && type === "k", legs: false, arms: "none", size: s, pink: !!(opt && opt.pink) });
+  const base = '<path d="M10 40h26a2 2 0 0 0 2 -2v-1.5a2 2 0 0 0 -2 -2H10a2 2 0 0 0 -2 2V38a2 2 0 0 0 2 2z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2"/>';
   let p = "";
   if (type === "p") {
-    p = '<path transform="translate(6 9) scale(.32)" d="' + HEART + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="7"/>' +
-      '<circle cx="19" cy="24" r="2.2" fill="' + (red ? "#2b1418" : "#f1e6d2") + '"/><circle cx="27" cy="24" r="2.2" fill="' + (red ? "#2b1418" : "#f1e6d2") + '"/><path d="M19.5 28.5q3.5 3 7 0" fill="none" stroke="' + (red ? "#2b1418" : "#f1e6d2") + '" stroke-width="1.8" stroke-linecap="round"/>' +
-      (red ? '<path d="M10 17.5l26 -1.5" stroke="#fff" stroke-width="3"/><path d="M10 18l26 -1.5" stroke="#7cc242" stroke-width="1"/>' : '<path d="M9 16q14 -9 28 0q-14 -4 -28 0z" fill="#111"/>') +
-      '<rect x="12" y="41" width="22" height="3" rx="1.5" fill="' + stroke + '" opacity=".35"/>';
+    p = '<path d="M14 34.5c0 -5 3 -8 6 -9.5c-2 -1.6 -3 -3.6 -3 -6c0 -3.2 2.6 -5.8 5.5 -5.8s5.5 2.6 5.5 5.8c0 2.4 -1 4.4 -3 6c3 1.5 6 4.5 6 9.5z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2" stroke-linejoin="round"/><path d="M18.5 29.5c1.5 -1.5 3 -2 4 -2" stroke="' + hi + '" stroke-width="1.6" fill="none" stroke-linecap="round"/>' + base;
   } else if (type === "r") {
-    p = '<path d="M10 40h26v-4h-3l-1.5 -16h3.5v-9h-5v4h-3.5v-4h-6v4h-3.5v-4h-5v9h3.5l-1.5 16h-3z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2" stroke-linejoin="round"/><path d="M15 20h16" stroke="' + hi + '" stroke-width="1.6"/>' +
-      (red ? '<path transform="translate(19 25) scale(.07)" d="' + HEART + '" fill="#fff"/>' : '<circle cx="23" cy="28" r="2.6" fill="#e9e0cf"/>');
+    p = '<path d="M13 34.5l1.5 -16h17l1.5 16z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2" stroke-linejoin="round"/><path d="M11.5 18.5v-7h4.5v3h3.5v-3h7v3h3.5v-3h4.5v7z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2" stroke-linejoin="round"/><path d="M16 22h14M15.5 31h15" stroke="' + hi + '" stroke-width="1.6"/>' + base;
   } else if (type === "b") {
-    p = '<path d="M13 40h20l-2.5 -5c4 -3 5 -10 0 -16l-5 -6 1 -2a3 3 0 1 0 -6 0l1 2 -5 6c-5 6 -4 13 0 16z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2" stroke-linejoin="round"/><path d="M20 21l7 7M17 35h12" stroke="' + hi + '" stroke-width="1.8" stroke-linecap="round"/>';
+    p = '<path d="M15 34.5c-1 -3 0 -5 2 -6.5c-3.5 -3 -4 -8 -0.5 -12.5c2 -2.5 4 -4.3 6 -5.5c2 1.2 4 3 6 5.5c3.5 4.5 3 9.5 -0.5 12.5c2 1.5 3 3.5 2 6.5z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2" stroke-linejoin="round"/><circle cx="23" cy="8" r="2.6" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2"/><path d="M24.5 14.5l-4 6M17.5 28h11" stroke="' + stroke + '" stroke-width="2" stroke-linecap="round"/>' + base;
   } else if (type === "n") {
-    p = '<path d="M13 40h21l-1.5 -8c0 -8 3 -14 -1 -21c-3 -5 -9 -6 -14 -4l-2 -3 -2 4c-4 3 -7 9 -7 13l3 2 5 -3 2 2c-3 4 -5 9 -3.5 18z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2" stroke-linejoin="round"/>' +
-      '<circle cx="18.5" cy="14" r="1.8" fill="' + (red ? "#2b1418" : "#f1e6d2") + '"/><path d="M25 10c4 4 5 10 4 16" fill="none" stroke="' + hi + '" stroke-width="1.6" stroke-linecap="round"/>' +
-      (red ? '<path d="M12 17l11 -6" stroke="#fff" stroke-width="2.6"/>' : '<path d="M16 9l3 3" stroke="#111" stroke-width="3"/>');
+    p = '<path d="M13.5 34.5c-0.5 -6 2.5 -10 6.5 -13l-5 1.5c-2 0.6 -3.5 -0.5 -4 -2l-0.5 -1.5c-0.4 -1.3 0 -2.4 1 -3.2l7 -6.3l-0.5 -3.5l3 2c7 0 12 5 12 14c0 4.5 -1 8.5 -1.5 12z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2" stroke-linejoin="round"/><circle cx="18.5" cy="14" r="1.6" fill="' + stroke + '"/><path d="M27 12c3 3 4.5 8 4 14" stroke="' + hi + '" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M12.5 19.3l1.3 -0.4" stroke="' + stroke + '" stroke-width="1.6"/>' + base;
   }
   return '<svg width="' + s + '" height="' + s + '" viewBox="0 0 46 46" aria-hidden="true">' + p + "</svg>";
 }

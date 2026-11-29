@@ -26,8 +26,8 @@ const count = i => nbrs(i).filter(isMine).length;
 SG.add({
   key: "mines", color: "linear-gradient(135deg,#25262f,#e8335a)", title: () => SG.t("mn_title"), sub: () => SG.t("mn_sub"),
   info: () => { const b = SG.get("mines:best", {}); return b[level] ? "⏱️ " + SG.time(b[level]) : ""; },
-  render(body, G) {
-    const { h, t, art } = G;
+  render(S, G) {
+    const { h, t, art, sfx } = G;
     if (!g) { g = SG.get("mines:game", null); if (!g || g.level !== level) fresh(); }
     const save = () => SG.set("mines:game", g);
     const pirate = art.hero({ pirate: true, mood: "laugh", arms: "none", legs: false, size: 30 });
@@ -49,7 +49,7 @@ SG.add({
       cell.onclick = () => { if (long) { long = false; return; } if (flagMode) toggleFlag(i); else dig(i); };
       cells.push(cell); grid.append(cell);
     }
-    const talk = G.talker({ size: 54 });
+    const talk = S.talk;
     function draw() {
       cells.forEach((cell, i) => {
         const o = g.open.includes(i), f = g.flag.includes(i);
@@ -63,13 +63,13 @@ SG.add({
       left.innerHTML = ""; left.append(document.createTextNode("🏴‍☠️ " + Math.max(0, g.m - g.flag.length)));
       timer.textContent = "⏱️ " + SG.time(g.t);
       face.innerHTML = g.won ? art.hero({ size: 40, mood: "cheer", arms: "up", legs: false, glasses: true }) : g.over ? art.hero({ size: 40, pirate: true, mood: "laugh", arms: "none", legs: false }) : art.hero({ size: 40, mood: "happy", arms: "none", legs: false });
-      modeB.textContent = flagMode ? "🚩 " + t("mn_flag") : "⛏️ " + t("mn_dig");
+      modeB.innerHTML = flagMode ? "🚩 " + t("mn_flag") : "⛏️ " + t("mn_dig");
       modeB.classList.toggle("on", flagMode);
     }
     function toggleFlag(i) {
       if (g.over || g.open.includes(i)) return;
       g.flag = g.flag.includes(i) ? g.flag.filter(x => x !== i) : g.flag.concat(i);
-      save(); draw();
+      sfx("flag"); save(); draw();
     }
     function flood(i) {
       const st = [i];
@@ -90,14 +90,14 @@ SG.add({
         if (closed.some(isMine)) { closed.forEach(x => g.open.push(x)); lose(); return; }
         closed.forEach(flood);
       } else if (isMine(i)) { g.open.push(i); lose(); return; }
-      else { flood(i); if (Math.random() < 0.12) talk.say(SG.pick(t("mn_say")), "happy", "thumb"); }
+      else { const n0 = g.open.length; flood(i); sfx(g.open.length - n0 > 3 ? "slide" : "dig"); if (Math.random() < 0.12) talk.say(SG.pick(t("mn_say")), "happy", "thumb"); }
       if (g.open.length === g.w * g.h - g.m) win();
       save(); draw();
     }
     function lose() {
-      g.over = true; save(); draw(); SG.lose("mines");
+      g.over = true; save(); draw(); SG.lose("mines"); sfx("boom"); sfx("pirate");
       talk.say(t("mn_boom"), "sad", "down");
-      setTimeout(() => G.finish({ title: t("gm_lost"), text: t("mn_boom"), art: art.hero({ pirate: true, mood: "laugh", arms: "hips", size: 120 }), again: () => { fresh(); save(); G.rerender(); } }), 700);
+      setTimeout(() => G.finish({ title: t("gm_lost"), text: t("mn_boom"), won: false, art: art.hero({ pirate: true, mood: "laugh", arms: "hips", size: 100 }), again: () => { fresh(); save(); G.rerender(); } }), 700);
     }
     function win() {
       g.over = g.won = true;
@@ -105,16 +105,19 @@ SG.add({
       const best = SG.get("mines:best", {}); if (!best[g.level] || g.t < best[g.level]) { best[g.level] = g.t; SG.set("mines:best", best); }
       SG.win("mines");
       talk.say(t("mn_win", SG.time(g.t)), "cheer", "up");
-      setTimeout(() => G.finish({ won: true, title: t("gm_won"), text: t("mn_win", SG.time(g.t)), art: art.hero({ size: 110, mood: "cheer", arms: "up", glasses: true }) + art.hero({ pirate: true, mood: "sad", arms: "down", size: 80 }), again: () => { fresh(); save(); G.rerender(); } }), 500);
+      setTimeout(() => G.finish({ won: true, title: t("gm_won"), text: t("mn_win", SG.time(g.t)), art: art.hero({ size: 90, mood: "cheer", arms: "up", glasses: true }) + art.hero({ pirate: true, mood: "sad", arms: "down", size: 70 }), again: () => { fresh(); save(); G.rerender(); } }), 500);
     }
     const tick = setInterval(() => {
       if (!document.body.contains(grid)) { clearInterval(tick); return; }
       if (g.mines && !g.over && !document.hidden) { g.t++; timer.textContent = "⏱️ " + SG.time(g.t); }
     }, 1000);
     G.onLeave(() => { clearInterval(tick); save(); });
-    const modeB = G.btn("", () => { flagMode = !flagMode; draw(); });
-    body.append(G.diff(level, k => { level = k; SG.set("mines:lvl", k); fresh(); save(); G.rerender(); }), top, grid,
-      h("div", { className: "gbar" }, modeB, G.btn("✨ " + t("gm_new"), () => { fresh(); save(); G.rerender(); })), talk);
+    const modeB = G.btn("", () => { flagMode = !flagMode; sfx("tap"); draw(); });
+    S.diff = { cur: level, pick: k => { level = k; SG.set("mines:lvl", k); fresh(); save(); G.rerender(); } };
+    S.fresh = () => { fresh(); save(); G.rerender(); };
+    grid.style.width = "min(100cqw, calc((100cqh - 46px) * " + g.w + " / " + g.h + "))";
+    S.main.append(top, grid);
+    S.bar.append(modeB, G.btn("✨ " + t("gm_new"), S.fresh));
     draw();
     talk.say(t("mn_help"), "happy", "wave");
   }

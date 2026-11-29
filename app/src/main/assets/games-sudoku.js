@@ -66,10 +66,10 @@ const save = () => SG.set("sudoku:game", g);
 SG.add({
   key: "sudoku", color: "linear-gradient(135deg,#4dabf7,#e8335a)", title: () => SG.t("su_title"), sub: () => SG.t("su_sub"),
   info: () => { const b = SG.get("sudoku:best", {}); return b[level] ? "⏱️ " + SG.time(b[level]) : ""; },
-  render(body, G) {
-    const { h, t } = G;
+  render(S, G) {
+    const { h, t, sfx } = G;
     if (!g) { g = SG.get("sudoku:game", null); if (!g || !g.sol) g = makePuzzle(level); }
-    const talk = G.talker({ size: 66 });
+    const talk = S.talk;
     const top = h("div", { className: "sutop" });
     const timer = h("span", { className: "gpill" }), errs = h("span", { className: "gpill" });
     top.append(timer, errs);
@@ -77,12 +77,12 @@ SG.add({
     for (let i = 0; i < 81; i++) {
       const r = (i / 9) | 0, c = i % 9;
       const cell = h("button", { type: "button", className: "suc" + (c % 3 === 2 && c < 8 ? " br" : "") + (r % 3 === 2 && r < 8 ? " bb" : "") });
-      cell.onclick = () => { sel = i; draw(); };
+      cell.onclick = () => { sel = i; sfx("tap"); draw(); };
       cells.push(cell); grid.append(cell);
     }
     const pad = h("div", { className: "supad" });
     for (let v = 1; v <= 9; v++) { const b = h("button", { type: "button", className: "sun", textContent: String(v) }); b.onclick = () => put(v); pad.append(b); }
-    const noteB = G.btn("✏️ " + t("su_notes"), () => { notes = !notes; noteB.setAttribute("aria-pressed", String(notes)); noteB.classList.toggle("on", notes); });
+    const noteB = G.btn("✏️ " + t("su_notes"), () => { notes = !notes; sfx("tap"); noteB.setAttribute("aria-pressed", String(notes)); noteB.classList.toggle("on", notes); });
     const eraseB = G.btn("⌫ " + t("su_erase"), () => put(0));
     const hintB = G.btn("💡 " + t("gm_hint"), hint);
     const newB = G.btn("✨ " + t("gm_new"), () => { g = makePuzzle(level); sel = -1; save(); G.rerender(); });
@@ -111,10 +111,11 @@ SG.add({
     function filled() { return g.cur.filter((v, i) => v && v === g.sol[i]).length; }
     function put(v) {
       if (sel < 0 || g.puz[sel] || g.won) return;
-      if (notes && v) { const n = g.notes[sel] || []; g.notes[sel] = n.includes(v) ? n.filter(x => x !== v) : n.concat(v); g.cur[sel] = 0; save(); draw(); return; }
+      if (notes && v) { sfx("letter"); const n = g.notes[sel] || []; g.notes[sel] = n.includes(v) ? n.filter(x => x !== v) : n.concat(v); g.cur[sel] = 0; save(); draw(); return; }
       const before = filled();
       g.cur[sel] = v; delete g.notes[sel];
-      if (v && v !== g.sol[sel]) { g.err++; say("su_oops", "wow", "down"); }
+      if (v && v !== g.sol[sel]) { g.err++; sfx("bad"); say("su_oops", "wow", "down"); }
+      else if (!v) sfx("tap");
       else if (v) {
         // nettoie les notes de la ligne, colonne, carré
         const r = (sel / 9) | 0, c = sel % 9;
@@ -123,6 +124,7 @@ SG.add({
         const rowDone = [...Array(9).keys()].every(k => g.cur[r * 9 + k] === g.sol[r * 9 + k]);
         const br = r - r % 3, bc = c - c % 3, boxDone = [0, 1, 2].every(a => [0, 1, 2].every(b => g.cur[(br + a) * 9 + bc + b] === g.sol[(br + a) * 9 + bc + b]));
         if (n === 81) { win(); save(); draw(); return; }
+        sfx(boxDone || rowDone ? "word" : "good");
         if (boxDone) say("su_boxDone", "cheer", "up");
         else if (rowDone) say("su_rowDone", "cheer", "up");
         else if (empty <= 5 && before !== n) say("su_almost", "cheer", "thumb");
@@ -141,7 +143,7 @@ SG.add({
         if (n < bn) { bn = n; best = i; }
       }
       if (best < 0) return;
-      sel = best; g.cur[best] = g.sol[best]; delete g.notes[best]; g.hints++;
+      sel = best; g.cur[best] = g.sol[best]; delete g.notes[best]; g.hints++; sfx("good");
       talk.say(t("su_hintSay"), "wink", "thumb");
       if (filled() === 81) win();
       save(); draw();
@@ -151,7 +153,7 @@ SG.add({
       const best = SG.get("sudoku:best", {}); if (!best[g.level] || g.t < best[g.level]) { best[g.level] = g.t; SG.set("sudoku:best", best); }
       SG.win("sudoku");
       talk.say(t("su_win", SG.time(g.t)), "cheer", "up");
-      G.finish({ won: true, title: t("gm_won"), text: t("su_win", SG.time(g.t)), art: G.art.hero({ size: 120, mood: "cheer", arms: "up", glasses: true }),
+      G.finish({ won: true, title: t("gm_won"), text: t("su_win", SG.time(g.t)), art: G.art.hero({ size: 100, mood: "cheer", arms: "up", glasses: true }),
         again: () => { g = makePuzzle(level); sel = -1; save(); G.rerender(); } });
     }
     const tick = setInterval(() => {
@@ -159,10 +161,10 @@ SG.add({
       if (!g.won && !document.hidden) { g.t++; timer.textContent = "⏱️ " + SG.time(g.t); if (g.t % 10 === 0) save(); }
     }, 1000);
     G.onLeave(() => { clearInterval(tick); save(); });
-    top.className = "sucol";
-    const head = h("div", { className: "suhead" }, top, talk);
-    body.append(G.diff(level, k => { level = k; SG.set("sudoku:lvl", k); g = makePuzzle(k); sel = -1; save(); G.rerender(); }));
-    body.append(head, grid, pad, h("div", { className: "gbar" }, noteB, eraseB, hintB, newB));
+    S.diff = { cur: level, pick: k => { level = k; SG.set("sudoku:lvl", k); g = makePuzzle(k); sel = -1; save(); G.rerender(); } };
+    S.fresh = () => { g = makePuzzle(level); sel = -1; save(); G.rerender(); };
+    S.main.append(top, h("div", { className: "suarea" }, grid, pad));
+    S.bar.append(noteB, eraseB, hintB);
     draw();
     talk.say(g.won ? t("su_win", SG.time(g.t)) : t("su_start"), g.won ? "cheer" : "happy", g.won ? "up" : "thumb");
   }

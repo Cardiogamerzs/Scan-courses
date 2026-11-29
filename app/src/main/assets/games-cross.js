@@ -86,8 +86,8 @@ const newGame = lang => { g = generate(window.SoveeCrossWords[lang === "en" ? "e
 
 SG.add({
   key: "cross", color: "linear-gradient(135deg,#f59f00,#e8335a)", title: () => SG.t("cw_title"), sub: () => SG.t("cw_sub"),
-  render(body, G) {
-    const { h, t, art, settings } = G;
+  render(S, G) {
+    const { h, t, art, settings, sfx } = G;
     const lang = settings.lang === "en" ? "en" : "fr";
     if (!g) g = SG.get("cross:game", null);
     if (!g || !g.words || (g.lang || "fr") !== lang) newGame(lang);
@@ -100,18 +100,17 @@ SG.add({
     const clue = h("div", { className: "cwclue" });
     const grid = h("div", { className: "cwgrid" });
     grid.style.gridTemplateColumns = "repeat(" + g.W + ",1fr)";
-    grid.style.width = "min(100%, " + g.W * 32 + "px)";
+    grid.style.width = "min(100cqw, calc(100cqh * " + g.W + " / " + g.H + "), " + g.W * 40 + "px)";
     const cells = {};
     const nums = {}; g.words.forEach(p => nums[p.r + "," + p.c] = p.n);
     for (let r = 0; r < g.H; r++) for (let c = 0; c < g.W; c++) {
       const k = r + "," + c;
       if (!g.sol[k]) { grid.append(h("div", { className: "cwx" })); continue; }
       const cell = h("button", { type: "button", className: "cwc" });
-      cell.onclick = () => tapCell(k);
+      cell.onclick = () => { sfx("tap"); tapCell(k); };
       cells[k] = cell; grid.append(cell);
     }
-    const sayEl = h("div", { className: "cwsay" }); track.append(sayEl);
-    const talk = { say: text => { sayEl.textContent = text; walker.classList.remove("gjump"); void walker.offsetWidth; walker.classList.add("gjump"); } };
+    const talk = { say: (text, mood, arms) => { S.talk.say(text, mood, arms); walker.classList.remove("gjump"); void walker.offsetWidth; walker.classList.add("gjump"); } };
     function correctCount() { return Object.keys(g.sol).filter(k => g.cur[k] === g.sol[k]).length; }
     function wordOk(p) { return cellsOf(p).every(k => g.cur[k] === g.sol[k]); }
     function draw() {
@@ -125,9 +124,9 @@ SG.add({
       clue.innerHTML = "";
       clue.append(h("b", { textContent: p.n + (p.d ? " ↓ " : " → ") }), h("span", { textContent: p.clue + " (" + p.w.length + ")" }));
       const pct = correctCount() / total;
-      walker.innerHTML = art.hero({ size: 44, mood: g.won ? "cheer" : pct > 0.6 ? "happy" : "wow", arms: g.won ? "up" : "wave", glasses: false });
+      walker.innerHTML = art.hero({ size: 34, mood: g.won ? "cheer" : pct > 0.6 ? "happy" : "wow", arms: g.won ? "up" : "wave", glasses: false });
       walker.style.left = "calc(" + (g.won ? 72 : pct * 68) + "% )";
-      box.innerHTML = art.chest(!!g.won, 54);
+      box.innerHTML = art.chest(!!g.won, 44);
       listBtns.forEach((b, i) => { b.classList.toggle("on", i === g.sel); b.classList.toggle("ok", wordOk(g.words[i])); });
     }
     function tapCell(k) {
@@ -149,7 +148,7 @@ SG.add({
         delete g.cur[cs[g.pos]]; save(); draw(); return;
       }
       const was = wordOk(p);
-      g.cur[cs[g.pos]] = L;
+      g.cur[cs[g.pos]] = L; sfx("letter");
       if (g.pos < cs.length - 1) g.pos++;
       after(p, was);
     }
@@ -157,12 +156,12 @@ SG.add({
       const cs = cellsOf(p);
       if (correctCount() === total) { win(); return; }
       if (!was && wordOk(p)) {
-        talk.say(SG.pick(t("cw_good")), "cheer", "thumb");
+        sfx("word"); talk.say(SG.pick(t("cw_good")), "cheer", "thumb");
         // mot suivant non fini
         const n = g.words.findIndex((w, i) => i > g.sel && !wordOk(w)); const any = n >= 0 ? n : g.words.findIndex(w => !wordOk(w));
         if (any >= 0) { g.sel = any; const c2 = cellsOf(g.words[any]); g.pos = Math.max(0, c2.findIndex(k => g.cur[k] !== g.sol[k])); }
       } else if (cs.every(k => g.cur[k]) && !wordOk(p)) {
-        talk.say(t("cw_bad"), "wow", "down");
+        sfx("bad"); talk.say(t("cw_bad"), "wow", "down");
         cs.forEach(k => { cells[k].classList.remove("shake"); void cells[k].offsetWidth; cells[k].classList.add("shake"); });
       }
       save(); draw();
@@ -179,15 +178,10 @@ SG.add({
       SG.win("cross");
       talk.say(t("cw_found"), "cheer", "up");
       setTimeout(() => G.finish({ won: true, title: t("gm_won"), text: t("cw_win"),
-        art: art.hero({ size: 110, mood: "cheer", arms: "thumb", glasses: true }) + art.chest(true, 90),
+        art: art.hero({ size: 90, mood: "cheer", arms: "thumb", glasses: true }) + art.chest(true, 80),
         again: () => { newGame(lang); G.rerender(); } }), 900);
     }
-    // Liste des définitions
-    const list = h("div", { className: "cwlist" }), listBtns = [];
-    [0, 1].forEach(d => {
-      list.append(h("h4", { textContent: d ? "↓ " + t("cw_down") : "→ " + t("cw_across") }));
-      g.words.forEach((p, i) => { if (p.d !== d) return; const b = h("button", { type: "button" }, h("b", { textContent: p.n + ". " }), document.createTextNode(p.clue)); listBtns[i] = b; b.onclick = () => { g.sel = i; g.pos = Math.max(0, cellsOf(p).findIndex(k => !g.cur[k])); draw(); window.scrollTo({ top: 0, behavior: "smooth" }); }; list.append(b); });
-    });
+    const listBtns = [];
     // Clavier
     const kb = h("div", { className: "cwkb" });
     const rows = lang === "en" ? ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM⌫"] : ["AZERTYUIOP", "QSDFGHJKLM", "WXCVBN⌫"];
@@ -195,11 +189,11 @@ SG.add({
     const nav = h("div", { className: "cwnav" });
     const prev = G.btn("◀", () => nextWord(-1)), next = G.btn("▶", () => nextWord(1));
     nav.append(prev, clue, next);
-    body.append(G.diff(level, k => { level = k; SG.set("cross:lvl", k); newGame(lang); G.rerender(); }),
-      h("p", { className: "tip", style: "margin:6px 0 0", textContent: t(level === "easy" ? "cw_sizeE" : level === "medium" ? "cw_sizeM" : "cw_sizeH") }),
-      track, nav, grid, kb,
-      h("div", { className: "gbar" }, G.btn("💡 " + t("cw_letter"), () => hint(false)), G.btn("🔎 " + t("cw_word"), () => hint(true)), G.btn("✨ " + t("gm_new"), () => { newGame(lang); G.rerender(); })),
-      list);
+    S.diff = { cur: level, pick: k => { level = k; SG.set("cross:lvl", k); newGame(lang); G.rerender(); } };
+    S.options = sh => sh.append(h("p", { className: "sub", textContent: t(level === "easy" ? "cw_sizeE" : level === "medium" ? "cw_sizeM" : "cw_sizeH") }));
+    S.fresh = () => { newGame(lang); G.rerender(); };
+    S.main.append(track, nav, h("div", { className: "cwgridwrap" }, grid), kb);
+    S.bar.append(G.btn("💡 " + t("cw_letter"), () => hint(false)), G.btn("🔎 " + t("cw_word"), () => hint(true)));
     draw();
     talk.say(g.won ? t("cw_found") : t("cw_start"), g.won ? "cheer" : "wow", g.won ? "up" : "wave");
   }

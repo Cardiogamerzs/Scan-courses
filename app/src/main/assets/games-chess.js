@@ -1,5 +1,5 @@
 // Pause WC : échecs. Sovée (roi) et Sovée (reine, longs cheveux blonds) contre le cœur pirate et sa reine pirate.
-// L'échiquier est posé sur le torse de Sovée (grand cœur derrière, discret).
+// Plateau plein écran aux couleurs unies, glisser-déposer des pièces, pièces prises affichées.
 (function () {
 "use strict";
 const SG = window.SoveeGames;
@@ -151,34 +151,48 @@ function aiMove(st, level) {
 
 /* ---------- Interface ---------- */
 let game = null, level = SG.get("chess:lvl", "medium"), sel = -1, busy = false, last = null;
-function saveGame() { SG.set("chess:game", game ? { b: game.b.join(""), turn: game.turn, castle: game.castle, ep: game.ep, half: game.half, hist: game.hist.slice(-40), last } : null); }
-function loadGame() { const g = SG.get("chess:game", null); if (!g || !g.b) return newGame(); last = g.last || null; return { b: g.b.split(""), turn: g.turn, castle: g.castle, ep: g.ep, half: g.half || 0, hist: g.hist || [] }; }
+function saveGame() { SG.set("chess:game", game ? { b: game.b.join(""), turn: game.turn, castle: game.castle, ep: game.ep, half: game.half, hist: game.hist.slice(-40), last, done: game.done, won: game.won } : null); }
+function loadGame() { const g = SG.get("chess:game", null); if (!g || !g.b) return newGame(); last = g.last || null; return { b: g.b.split(""), turn: g.turn, castle: g.castle, ep: g.ep, half: g.half || 0, hist: g.hist || [], done: g.done, won: g.won }; }
+const START_COUNT = { p: 8, n: 2, b: 2, r: 2, q: 1 };
+// Pièces prises : ce qui manque par rapport au départ
+function taken(b, white) {
+  const out = [];
+  ["q", "r", "b", "n", "p"].forEach(k => {
+    const have = b.filter(x => x === (white ? k.toUpperCase() : k)).length;
+    for (let i = have; i < START_COUNT[k]; i++) out.push(k);
+  });
+  return out;
+}
 
 SG.add({
   key: "chess", color: "linear-gradient(135deg,#e8335a,#2b2d3a)", title: () => SG.t("gc_title"), sub: () => SG.t("gc_sub"),
-  render(body, G) {
-    const { h, t, art } = G;
+  render(S, G) {
+    const { h, t, art, sfx } = G;
     if (!game) game = loadGame();
-    const status = h("div", { className: "gstatus" });
-    const wrap = h("div", { className: "chesswrap" });
-    const torso = h("div", { className: "torso" });
-    torso.innerHTML = '<svg viewBox="0 0 120 110" preserveAspectRatio="none" aria-hidden="true"><path d="' + art.HEART + '" fill="#e8333a" stroke="#2b1418" stroke-width="2.4"/><rect x="0" y="22" width="120" height="7" fill="#fff" opacity=".9" clip-path="url(#chc)"/><rect x="0" y="24.6" width="120" height="2" fill="#7cc242" clip-path="url(#chc)"/><defs><clipPath id="chc"><path d="' + art.HEART + '"/></clipPath></defs></svg>';
+    const talk = S.talk;
+    const [lc, dc] = G.board();
+    const capTop = h("div", { className: "gcap" }), capBot = h("div", { className: "gcap" });
     const board = h("div", { className: "chessboard" });
-    wrap.append(torso, board);
     const cells = [];
     for (let i = 0; i < 64; i++) {
-      const [r, c] = rc(i);
-      const cell = h("button", { type: "button", className: "sq " + ((r + c) % 2 ? "dk" : "lt") });
-      cell.onclick = () => tap(i);
+      const r = i >> 3, c = i & 7;
+      const cell = h("div", { className: "sq" });
+      cell.style.background = (r + c) % 2 ? dc : lc;
+      const lab = (c === 0 ? '<i class="rk" style="color:' + ((r + c) % 2 ? lc : dc) + '">' + (8 - r) + "</i>" : "") + (r === 7 ? '<i class="fl" style="color:' + ((r + c) % 2 ? lc : dc) + '">' + "abcdefgh"[c] + "</i>" : "");
+      cell._lab = lab;
       cells.push(cell); board.append(cell);
     }
-    const talk = G.talker({ size: 54, gender: "f", crown: true });
+    const area = h("div", { className: "chessarea" }, capTop, board, capBot);
+    S.main.append(area);
+    const pieceHTML = i => { const p = game.b[i]; return p === "." ? "" : art.piece(p.toLowerCase(), isW(p) ? "w" : "b", 64, { pink: p === "K" && game.won }); };
+    function capRow(el, list, white, diff) {
+      el.innerHTML = list.map(k => '<span class="cp">' + art.piece(k, white ? "w" : "b", 22) + "</span>").join("") + (diff > 0 ? '<b>+' + diff + "</b>" : "");
+    }
     function draw() {
       const moves = sel >= 0 ? legal(game).filter(m => m.f === sel) : [];
       const chk = inCheck(game, game.turn) ? kingSq(game.b, game.turn) : -1;
       cells.forEach((cell, i) => {
-        const p = game.b[i];
-        cell.innerHTML = p === "." ? "" : art.piece(p.toLowerCase(), isW(p) ? "w" : "b", 64);
+        cell.innerHTML = cell._lab + pieceHTML(i);
         cell.classList.toggle("sel", i === sel);
         cell.classList.toggle("last", !!last && (last.f === i || last.t === i));
         cell.classList.toggle("chk", i === chk);
@@ -186,6 +200,10 @@ SG.add({
         cell.classList.toggle("tgt", !!tg && !tg.cap);
         cell.classList.toggle("cap", !!tg && !!tg.cap);
       });
+      const blackLost = taken(game.b, false), whiteLost = taken(game.b, true);
+      const v = l => l.reduce((a, k) => a + ({ p: 1, n: 3, b: 3, r: 5, q: 9 })[k], 0);
+      capRow(capTop, whiteLost, true, v(whiteLost) - v(blackLost));
+      capRow(capBot, blackLost, false, v(blackLost) - v(whiteLost));
     }
     function over() {
       const moves = legal(game);
@@ -195,55 +213,64 @@ SG.add({
       const youWin = mated && game.turn === -1, youLose = mated && game.turn === 1;
       if (youWin) SG.win("chess"); else if (youLose) SG.lose("chess"); else SG.draw("chess");
       const msg = youWin ? t("gc_mateWin") : youLose ? t("gc_mateLose") : !moves.length ? t("gc_stale") : t("gc_draw50");
-      status.textContent = msg;
+      game.done = true; game.won = youWin; saveGame(); draw();
       talk.say(msg, youWin ? "cheer" : youLose ? "sad" : "wow", youWin ? "up" : "down");
-      game.done = true; saveGame();
-      setTimeout(() => G.finish({ won: youWin, title: youWin ? t("gm_won") : youLose ? t("gm_lost") : t("gm_drawn"), text: msg,
-        art: youWin ? art.hero({ crown: true, glasses: true, mood: "cheer", arms: "up", size: 110 }) + art.hero({ gender: "f", crown: true, mood: "cheer", arms: "up", size: 110 }) : art.hero({ pirate: true, crown: true, mood: "laugh", arms: "hips", size: 110 }),
-        again: () => { game = newGame(); last = null; sel = -1; busy = false; saveGame(); G.rerender(); } }), 600);
+      setTimeout(() => G.finish({ won: youWin ? true : youLose ? false : undefined, title: youWin ? t("gm_won") : youLose ? t("gm_lost") : t("gm_drawn"), text: msg,
+        art: youWin ? art.hero({ crown: true, glasses: true, mood: "cheer", arms: "up", size: 90, pink: true }) + art.hero({ gender: "f", crown: true, mood: "cheer", arms: "up", size: 90 }) : art.hero({ pirate: true, crown: true, mood: "laugh", arms: "hips", size: 100 }),
+        again: fresh }), 700);
       return true;
     }
-    function tap(i) {
-      if (busy || game.turn !== 1 || game.done) return;
-      const p = game.b[i];
-      if (sel >= 0) {
-        const m = legal(game).find(x => x.f === sel && x.t === i);
-        if (m) {
-          game.hist.push({ b: game.b.join(""), turn: game.turn, castle: game.castle, ep: game.ep, half: game.half, last });
-          const wasPr = m.pr;
-          game = Object.assign(play(game, m), { hist: game.hist }); last = { f: m.f, t: m.t }; sel = -1; draw(); saveGame();
-          if (wasPr) talk.say(t("gc_promo"), "cheer", "up");
-          if (over()) return;
-          think(); return;
-        }
-      }
-      sel = side(p) === 1 && sel !== i ? i : -1; draw();
+    function play1(m, who) {
+      const wasPr = m.pr;
+      game = Object.assign(play(game, m), { hist: game.hist }); last = { f: m.f, t: m.t };
+      sfx(m.cap ? "capture" : "move");
+      if (inCheck(game, game.turn)) setTimeout(() => sfx("check"), 120);
+      if (wasPr && who === 1) { sfx("promote"); talk.say(t("gc_promo"), "cheer", "up"); }
+    }
+    function doMove(f, to) {
+      const m = legal(game).find(x => x.f === f && x.t === to); if (!m) return;
+      game.hist.push({ b: game.b.join(""), turn: game.turn, castle: game.castle, ep: game.ep, half: game.half, last });
+      play1(m, 1); sel = -1; draw(); saveGame();
+      if (over()) return;
+      think();
     }
     function think() {
-      busy = true; status.textContent = t("gm_thinking");
+      busy = true; talk.say(t("gm_thinking"), "wow", "down");
       setTimeout(() => {
         if (!document.body.contains(board)) { busy = false; return; }
         const m = aiMove(game, level);
-        if (m) { game = Object.assign(play(game, m), { hist: game.hist }); last = { f: m.f, t: m.t }; }
+        if (m) play1(m, -1);
         busy = false; draw(); saveGame();
         if (over()) return;
-        if (inCheck(game, 1)) { status.textContent = t("gc_check"); talk.say(t("gc_check") + " 😱", "wow", "down"); }
-        else status.textContent = t("gm_yourTurn");
+        if (inCheck(game, 1)) talk.say(t("gc_check") + " 😱", "wow", "down");
+        else talk.say(t("gm_yourTurn"), "happy", "thumb");
       }, 350);
     }
-    const undo = G.btn("↩️ " + t("gm_undo"), () => {
-      if (busy || !game.hist.length) return;
-      const prev = game.hist.pop(); const hist = game.hist;
-      game = { b: prev.b.split(""), turn: prev.turn, castle: prev.castle, ep: prev.ep, half: prev.half, hist }; last = prev.last || null; sel = -1; draw(); saveGame();
-      status.textContent = t("gm_yourTurn");
+    G.boardInput(board, 8, {
+      enabled: () => !busy && game.turn === 1 && !game.done,
+      pick: i => side(game.b[i]) === 1,
+      targets: i => legal(game).filter(m => m.f === i).map(m => m.t),
+      drop: doMove,
+      select: i => { sel = i; draw(); },
+      pieceHTML,
+      lift: (i, on) => cells[i].classList.toggle("lifted", on)
     });
-    const fresh = G.btn("✨ " + t("gm_new"), () => { game = newGame(); last = null; sel = -1; busy = false; saveGame(); G.rerender(); });
-    body.append(G.diff(level, k => { level = k; SG.set("chess:lvl", k); G.rerender(); }), status, wrap, h("div", { className: "gbar" }, undo, fresh), talk);
+    function fresh() { game = newGame(); last = null; sel = -1; busy = false; saveGame(); G.rerender(); }
+    S.diff = { cur: level, pick: k => { level = k; SG.set("chess:lvl", k); G.rerender(); } };
+    S.options = sh => G.boardColors(sh, () => G.rerender());
+    S.fresh = fresh;
+    S.bar.append(
+      G.btn("↩️ " + t("gm_undo"), () => {
+        if (busy || !game.hist.length) return;
+        const prev = game.hist.pop(); const hist = game.hist;
+        game = { b: prev.b.split(""), turn: prev.turn, castle: prev.castle, ep: prev.ep, half: prev.half, hist }; last = prev.last || null; sel = -1; draw(); saveGame(); sfx("move");
+        talk.say(t("gm_yourTurn"), "happy", "thumb");
+      }),
+      G.btn("✨ " + t("gm_new"), fresh));
     draw();
-    talk.say(t("gc_you"), "happy", "wave");
-    if (game.done) { status.textContent = t("gm_new") + " ?"; }
+    if (game.done) talk.say(game.won ? t("gc_mateWin") : t("gm_new") + " ?", game.won ? "cheer" : "happy", "thumb");
     else if (game.turn === -1) think();
-    else status.textContent = inCheck(game, 1) ? t("gc_check") : t("gm_yourTurn");
+    else talk.say(inCheck(game, 1) ? t("gc_check") : t("gm_yourTurn"), "happy", "thumb");
   }
 });
 })();

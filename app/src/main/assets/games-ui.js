@@ -29,13 +29,13 @@ SG.text({
   gm_easy: "Facile", gm_medium: "Moyen", gm_hard: "Difficile", gm_new: "Nouvelle partie", gm_undo: "Annuler", gm_hint: "Indice", gm_again: "Rejouer",
   gm_won: "Gagné !", gm_lost: "Perdu…", gm_drawn: "Match nul", gm_wins: n => n + (n > 1 ? " victoires" : " victoire"), gm_level: n => "Niveau " + n,
   gm_time: "Temps", gm_moves: "Coups", gm_best: "Record", gm_yourTurn: "À toi de jouer", gm_thinking: "Le pirate réfléchit…", gm_close: "Fermer",
-  gm_resume: "Reprendre", gm_diff: "Difficulté", gm_total: n => "🏆 " + n + (n > 1 ? " parties gagnées" : " partie gagnée") + " en tout"
+  gm_resume: "Reprendre", gm_diff: "Difficulté", gm_colors: "Couleurs du plateau", gm_sound: "Bruitages", gm_total: n => "🏆 " + n + (n > 1 ? " parties gagnées" : " partie gagnée") + " en tout"
 }, {
   modGames: "Bathroom break", modGamesSub: "Little games with Sovée", gm_pick: "Pick a game", gm_intro: "Need a little break? Sovée prepared some games 😄",
   gm_easy: "Easy", gm_medium: "Medium", gm_hard: "Hard", gm_new: "New game", gm_undo: "Undo", gm_hint: "Hint", gm_again: "Play again",
   gm_won: "You won!", gm_lost: "You lost…", gm_drawn: "Draw", gm_wins: n => n + (n > 1 ? " wins" : " win"), gm_level: n => "Level " + n,
   gm_time: "Time", gm_moves: "Moves", gm_best: "Best", gm_yourTurn: "Your turn", gm_thinking: "The pirate is thinking…", gm_close: "Close",
-  gm_resume: "Resume", gm_diff: "Difficulty", gm_total: n => "🏆 " + n + (n > 1 ? " games won" : " game won") + " in total"
+  gm_resume: "Resume", gm_diff: "Difficulty", gm_colors: "Board colours", gm_sound: "Sound effects", gm_total: n => "🏆 " + n + (n > 1 ? " games won" : " game won") + " in total"
 });
 
 (window.SC_EXT = window.SC_EXT || []).push(function (ctx) {
@@ -46,12 +46,82 @@ let cur = null;           // jeu ouvert (clé) ou null = liste des jeux
 let leave = [];           // à appeler en quittant un jeu (minuteurs…)
 function stopGame() { leave.forEach(f => { try { f(); } catch (e) {} }); leave = []; }
 
+// Bruitages générés (Web Audio) : rien à télécharger, l'APK ne grossit pas
+let AC = null;
+function sfx(name) {
+  if (SG.get("mute", false)) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+    const now = AC.currentTime;
+    const tone = (f, d, o) => {
+      o = o || {};
+      const osc = AC.createOscillator(), g = AC.createGain();
+      osc.type = o.type || "sine"; osc.frequency.setValueAtTime(f, now + (o.at || 0));
+      if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, now + (o.at || 0) + d);
+      g.gain.setValueAtTime(0.0001, now + (o.at || 0));
+      g.gain.exponentialRampToValueAtTime(o.vol || 0.25, now + (o.at || 0) + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + (o.at || 0) + d);
+      osc.connect(g); g.connect(AC.destination); osc.start(now + (o.at || 0)); osc.stop(now + (o.at || 0) + d + 0.02);
+    };
+    const noise = (d, o) => {
+      o = o || {};
+      const len = Math.floor(AC.sampleRate * d), buf = AC.createBuffer(1, len, AC.sampleRate), ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, o.decay || 3);
+      const src = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter();
+      f.type = o.filter || "lowpass"; f.frequency.value = o.freq || 1200;
+      g.gain.value = o.vol || 0.35; src.buffer = buf; src.connect(f); f.connect(g); g.connect(AC.destination); src.start(now + (o.at || 0));
+    };
+    const S = {
+      move: () => { noise(0.07, { freq: 900, vol: 0.5, decay: 6 }); tone(180, 0.06, { type: "triangle", vol: 0.2 }); },          // pièce posée sur le bois
+      capture: () => { noise(0.12, { freq: 1500, vol: 0.6, decay: 4 }); tone(140, 0.1, { type: "triangle", vol: 0.3 }); tone(90, 0.12, { type: "sine", vol: 0.25, at: 0.03 }); },
+      check: () => { tone(880, 0.12, { type: "square", vol: 0.12 }); tone(660, 0.16, { type: "square", vol: 0.12, at: 0.12 }); },
+      promote: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.14, { type: "triangle", vol: 0.2, at: i * 0.07 })),
+      win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i > 3 ? 0.3 : 0.16, { type: "triangle", vol: 0.22, at: i * 0.11 })),
+      lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, 0.28, { type: "sawtooth", vol: 0.09, at: i * 0.2 })),
+      tap: () => tone(1200, 0.04, { type: "sine", vol: 0.12 }),
+      good: () => { tone(880, 0.08, { type: "sine", vol: 0.18 }); tone(1320, 0.12, { type: "sine", vol: 0.16, at: 0.07 }); },
+      bad: () => tone(220, 0.18, { type: "square", vol: 0.08, to: 150 }),
+      letter: () => tone(700 + Math.random() * 200, 0.05, { type: "triangle", vol: 0.12 }),
+      word: () => [660, 880, 1100].forEach((f, i) => tone(f, 0.1, { type: "sine", vol: 0.16, at: i * 0.06 })),
+      wood: () => { noise(0.09, { freq: 600, vol: 0.55, decay: 5 }); tone(120, 0.08, { type: "triangle", vol: 0.25 }); },
+      slide: () => noise(0.12, { freq: 400, vol: 0.25, decay: 1.5, filter: "bandpass" }),
+      crunch: () => { noise(0.18, { freq: 3000, vol: 0.5, decay: 2, filter: "highpass" }); noise(0.1, { freq: 2500, vol: 0.4, at: 0.12, filter: "highpass" }); },
+      dig: () => noise(0.06, { freq: 700, vol: 0.4, decay: 5 }),
+      flag: () => { tone(900, 0.05, { type: "square", vol: 0.08 }); tone(1300, 0.06, { type: "square", vol: 0.07, at: 0.05 }); },
+      boom: () => { noise(0.7, { freq: 300, vol: 0.9, decay: 2 }); tone(80, 0.5, { type: "sine", vol: 0.4, to: 30 }); },
+      pirate: () => [196, 233, 196, 147].forEach((f, i) => tone(f, 0.18, { type: "sawtooth", vol: 0.08, at: 0.5 + i * 0.16 })),
+      stretch: () => tone(220, 0.12, { type: "sawtooth", vol: 0.04, to: 330 }),
+      shoot: () => { tone(300, 0.16, { type: "triangle", vol: 0.25, to: 900 }); noise(0.05, { freq: 2000, vol: 0.2 }); },
+      stick: () => tone(400, 0.05, { type: "sine", vol: 0.15 }),
+      pop: () => { tone(900 + Math.random() * 400, 0.07, { type: "sine", vol: 0.25, to: 300 }); noise(0.04, { freq: 4000, vol: 0.15, filter: "highpass" }); },
+      drop: () => tone(500, 0.35, { type: "sine", vol: 0.15, to: 120 }),
+      rumble: () => noise(0.4, { freq: 200, vol: 0.5, decay: 1.2 })
+    };
+    (S[name] || S.tap)();
+  } catch (e) {}
+}
+SG.sfx = sfx;
+// Couleurs unies des plateaux (échecs, dames)
+const BOARDS = { rose: ["#fde8ec", "#e98ba0"], bleu: ["#eef3f7", "#5b8fb0"], vert: ["#eef2e2", "#7fa65a"], bois: ["#f3dfc1", "#b07d52"], gris: ["#ececec", "#8f9aa6"], violet: ["#f1eafc", "#9b7fd1"] };
 // Outils communs passés aux jeux
+let scr = null;
 const G = {
-  h, t, toast, settings, art: A, SG,
+  h, t, toast, settings, art: A, SG, BOARDS, sfx,
   onLeave: f => leave.push(f),
   rerender: () => { if (ctx.view() === "games") ctx.render(); },
-  // Sélecteur de difficulté
+  board: () => BOARDS[SG.get("board", "rose")] || BOARDS.rose,
+  // Choix des couleurs du plateau (dans la feuille d'options)
+  boardColors(sheet, onPick) {
+    const row = h("div", { className: "gcolors" }), curB = SG.get("board", "rose");
+    Object.entries(BOARDS).forEach(([k, [l, d]]) => {
+      const b = h("button", { type: "button", className: "gcol" + (k === curB ? " on" : ""), ariaLabel: k });
+      b.style.background = "linear-gradient(135deg," + l + " 0 50%," + d + " 50%)";
+      b.onclick = () => { SG.set("board", k); ctx.closeSheet(); onPick && onPick(k); };
+      row.append(b);
+    });
+    sheet.append(h("h3", { className: "shh", textContent: "🎨 " + t("gm_colors") }), row);
+  },
   diff(curD, onPick, list) {
     const s = h("div", { className: "seg gseg" });
     (list || [["easy", t("gm_easy")], ["medium", t("gm_medium")], ["hard", t("gm_hard")]]).forEach(([k, l]) => {
@@ -59,27 +129,67 @@ const G = {
     });
     return s;
   },
-  btn(label, onClick, cls) { const b = h("button", { type: "button", className: "btn small " + (cls || ""), textContent: label }); b.onclick = onClick; return b; },
-  // Sovée qui parle (bulle) : avec la tenue choisie dans « Personnalise Sovée » quand ce module est là
+  btn(label, onClick, cls) { const b = h("button", { type: "button", className: "gbtn " + (cls || "") }); b.innerHTML = label; b.onclick = onClick; return b; },
+  // Sovée qui parle, en haut à gauche avec sa bulle (avec la tenue choisie dans « Personnalise Sovée » si elle existe)
   talker(o) {
-    const el = h("div", { className: "gtalk" + (o && o.left ? " left" : "") });
+    const el = h("div", { className: "gtalk" });
     const bub = h("div", { className: "gbub" }), pic = h("div", { className: "gpic" });
-    el.append(bub, pic);
-    el.say = (text, mood, arms) => { bub.textContent = text; pic.innerHTML = (!(o && (o.gender || o.crown || o.pirate)) && dressed((o && o.size) || 64, mood)) || A.hero(Object.assign({ size: (o && o.size) || 64, mood: mood || "happy", arms: arms || "thumb", glasses: !(o && o.gender === "f") && mood !== "sad" && mood !== "wow" }, o || {})); pic.classList.remove("gjump"); void pic.offsetWidth; pic.classList.add("gjump"); };
+    el.append(pic, bub);
+    el.say = (text, mood, arms) => {
+      bub.textContent = text;
+      const sz = (o && o.size) || 58;
+      pic.innerHTML = (!(o && (o.gender || o.crown || o.pirate)) && dressed(sz, mood)) || A.hero(Object.assign({ size: sz, mood: mood || "happy", arms: arms || "thumb", glasses: mood !== "sad" && mood !== "wow" }, o || {}));
+      pic.classList.remove("gjump"); void pic.offsetWidth; pic.classList.add("gjump");
+    };
     return el;
   },
-  // Fenêtre de fin de partie
+  // Fin de partie : carte au milieu de l'écran (tout reste visible, pas de défilement)
   finish(o) {
-    ctx.openSheet(sh => {
-      const pic = h("div", { className: "gend" }); pic.innerHTML = o.art || "";
-      sh.append(pic, h("h2", { style: "text-align:center;margin:6px 0", textContent: o.title }));
-      if (o.text) sh.append(h("p", { className: "sub", style: "text-align:center", textContent: o.text }));
-      const row = h("div", { className: "row", style: "display:flex;gap:8px;margin-top:14px;flex-wrap:wrap" });
-      const again = h("button", { type: "button", className: "btn primary", textContent: o.againLabel || t("gm_again") }); again.onclick = () => { ctx.closeSheet(); if (o.again) o.again(); };
-      const close = h("button", { type: "button", className: "btn", textContent: t("gm_close") }); close.onclick = () => ctx.closeSheet();
-      row.append(close, again); sh.append(row);
-      if (o.won) confetti(sh);
+    if (!scr) return;
+    const ov = h("div", { className: "gover" }), card = h("div", { className: "gocard" });
+    const pic = h("div", { className: "gend" }); pic.innerHTML = o.art || "";
+    card.append(pic, h("h2", { textContent: o.title }));
+    if (o.text) card.append(h("p", { textContent: o.text }));
+    const close = () => ov.remove();
+    if (o.auto) { setTimeout(() => { if (document.body.contains(ov)) { close(); o.again && o.again(); } }, o.auto); }
+    else {
+      const row = h("div", { className: "gorow" });
+      const again = h("button", { type: "button", className: "btn primary", textContent: o.againLabel || t("gm_again") }); again.onclick = () => { close(); if (o.again) o.again(); };
+      const shut = h("button", { type: "button", className: "btn", textContent: t("gm_close") }); shut.onclick = close;
+      row.append(shut, again); card.append(row);
+    }
+    if (o.won) sfx("win"); else if (o.won === false) sfx("lose");
+    ov.append(card); scr.append(ov);
+    if (o.won) confetti(ov);
+  },
+  // Glisser-déposer sur un plateau carré de n × n cases (et aussi : toucher la pièce puis la case)
+  boardInput(board, n, cb) {
+    let sel = -1, from = -1, ghost = null, start = null, moved = false;
+    const at = (x, y) => { const r = board.getBoundingClientRect(); const c = Math.floor((x - r.left) / r.width * n), w = Math.floor((y - r.top) / r.height * n); return c < 0 || w < 0 || c >= n || w >= n ? -1 : w * n + c; };
+    const place = e => { const sz = ghost._sz; ghost.style.left = (e.clientX - sz / 2) + "px"; ghost.style.top = (e.clientY - sz * 0.8) + "px"; };
+    const setSel = i => { sel = i; cb.select(i); };
+    board.addEventListener("pointerdown", e => {
+      if (!cb.enabled()) return;
+      const i = at(e.clientX, e.clientY); if (i < 0) return;
+      e.preventDefault();
+      if (sel >= 0 && i !== sel && cb.targets(sel).includes(i)) { const f = sel; setSel(-1); cb.drop(f, i); return; }
+      if (!cb.pick(i)) { setSel(-1); return; }
+      setSel(i); from = i; moved = false; start = [e.clientX, e.clientY];
+      try { board.setPointerCapture(e.pointerId); } catch (err) {}
+      ghost = h("div", { className: "gghost" }); ghost.innerHTML = cb.pieceHTML(i);
+      ghost._sz = board.clientWidth / n * 1.35; ghost.style.width = ghost.style.height = ghost._sz + "px";
+      document.body.append(ghost); place(e); cb.lift(i, true);
     });
+    board.addEventListener("pointermove", e => { if (!ghost) return; place(e); if (Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 8) moved = true; });
+    const up = e => {
+      if (!ghost) return;
+      ghost.remove(); ghost = null; cb.lift(from, false);
+      const i = at(e.clientX, e.clientY);
+      if (moved && i >= 0 && i !== from && cb.targets(from).includes(i)) { setSel(-1); cb.drop(from, i); }
+      else if (moved && i !== from) setSel(-1);
+    };
+    board.addEventListener("pointerup", up); board.addEventListener("pointercancel", up);
+    return { clear: () => setSel(-1) };
   }
 };
 function dressed(size, mood) {
@@ -128,10 +238,31 @@ VIEWS.games = root => {
     wrap.append(grid);
     return;
   }
-  stopGame();
-  wrap.append(h("header", {}, header(g.title(), { back: true })));
-  const body = h("div", { className: "gbody gb-" + g.key }); wrap.append(body);
-  try { g.render(body, G); } catch (e) { console.error(e); body.append(h("p", { className: "notice", textContent: String(e && e.message || e) })); }
+  stopGame(); wrap.remove();
+  // Écran de jeu fixe : rien ne défile, le jeu prend toute la place disponible
+  scr = h("div", { className: "gscreen gs-" + g.key });
+  const top = h("div", { className: "gtopbar" });
+  const back = h("button", { type: "button", className: "iconbtn", ariaLabel: t("back") });
+  back.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
+  back.onclick = () => window.onBack();
+  const opt = h("button", { type: "button", className: "gopt" });
+  top.append(back, h("h1", { textContent: g.title() }), opt);
+  const talk = G.talker();
+  const main = h("div", { className: "gmain" }), bar = h("div", { className: "gbar" });
+  scr.append(top, talk, main, bar); root.append(scr);
+  const S = { main, bar, talk, scr, diff: null, options: null };
+  try { g.render(S, G); } catch (e) { console.error(e); main.append(h("p", { className: "notice", textContent: String(e && e.message || e) })); }
+  const dl = S.diff ? { easy: t("gm_easy"), medium: t("gm_medium"), hard: t("gm_hard") }[S.diff.cur] : "";
+  opt.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>' + (dl ? "<span>" + dl + "</span>" : "");
+  opt.onclick = () => ctx.openSheet(sh => {
+    sh.append(h("h2", { textContent: g.title() }));
+    if (S.diff) { sh.append(h("h3", { className: "shh", textContent: t("gm_diff") }), G.diff(S.diff.cur, k => { ctx.closeSheet(); S.diff.pick(k); })); }
+    if (S.options) S.options(sh);
+    const mute = h("input", { type: "checkbox", id: "g-snd" }); mute.checked = !SG.get("mute", false);
+    mute.onchange = () => { SG.set("mute", !mute.checked); if (mute.checked) sfx("good"); };
+    sh.append(h("div", { className: "optcard", style: "margin-top:14px" }, h("label", { className: "toggle", htmlFor: "g-snd" }, h("span", { textContent: "🔊 " + t("gm_sound") }), mute)));
+    if (S.fresh) { const b = h("button", { type: "button", className: "btn primary full", style: "margin-top:16px", textContent: "✨ " + t("gm_new") }); b.onclick = () => { ctx.closeSheet(); S.fresh(); }; sh.append(b); }
+  });
 };
 ctx.backHooks.push(() => { if (ctx.view() === "games" && cur) { stopGame(); cur = null; go("games"); return true; } if (ctx.view() !== "games") stopGame(); return false; });
 ctx.modules.push({ key: "games", color: "linear-gradient(135deg,#845ef7,#e8335a)", title: () => t("modGames"), sub: () => t("modGamesSub"),
