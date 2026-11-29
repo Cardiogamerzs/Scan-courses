@@ -129,7 +129,7 @@ function stageEl() {
   const el = h("div", { className: "drstage" });
   const pic = h("div", { className: "drpic" });
   const name = h("b", { className: "drname" });
-  const upd = () => { pic.innerHTML = D.draw(O, 220, { mood: "happy" }); name.textContent = O.sex === "f" ? "Sovée ♀" : "Sovée ♂"; };
+  const upd = () => { pic.innerHTML = D.draw(O, 220, { mood: "happy" }); name.textContent = O.sex === "f" ? "Sovéa" : "Sovée"; };
   const rnd = h("button", { type: "button", className: "btn small", textContent: "🎲 " + t("dr_random") });
   const clr = h("button", { type: "button", className: "btn small", textContent: "🏃 " + t("dr_reset") });
   el.append(pic, name, h("div", { className: "drbtns" }, rnd, clr));
@@ -191,7 +191,7 @@ VIEWS.dress = root => {
         b.onclick = () => { O.sex = k; save(); drawRight(); };
         list.append(b);
       });
-      right.append(list, h("p", { className: "sub drhelp", textContent: t("dr_sexHelp") }));
+      right.append(list);
     } else {
       const items = D.ITEMS.filter(it => it.cat === cat);
       const own = items.filter(it => unlocked(it, S));

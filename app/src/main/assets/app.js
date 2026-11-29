@@ -207,8 +207,8 @@ VIEWS.home = root => {
   };
   // Chaque case de module : { key, el }. home-ui.js (ctx.layoutHome) les range selon la disposition choisie, avec les widgets.
   const tiles = [
-    { key: "cards", el: mk("cards", "linear-gradient(135deg,#ff5a36,#e8336b)", t("modCards"), t("modCardsSub"), t("nCards", filled)), color: "linear-gradient(135deg,#ff5a36,#e8336b)" },
-    { key: "food", el: mk("food", "linear-gradient(135deg,#1f9d55,#0f766e)", t("modFood"), t("modFoodSub"), null), color: "linear-gradient(135deg,#1f9d55,#0f766e)" }
+    { key: "food", el: mk("food", "linear-gradient(135deg,#1f9d55,#0f766e)", t("modFood"), t("modFoodSub"), null), color: "linear-gradient(135deg,#1f9d55,#0f766e)" },
+    { key: "cards", el: mk("cards", "linear-gradient(135deg,#ff5a36,#e8336b)", t("modCards"), t("modCardsSub"), t("nCards", filled)), color: "linear-gradient(135deg,#ff5a36,#e8336b)" }
   ];
   for (const m of ctx.modules) { ICONS[m.key] = m.icon; tiles.push({ key: m.key, el: mk(m.key, m.color, m.title(), m.sub(), m.badge ? m.badge() : null), color: m.color }); }
   const extra = h("div", { className: "homeextra" }); for (const hk of ctx.homeHooks) { try { hk(extra); } catch (e) { console.error(e); } }

@@ -11,12 +11,12 @@ add("fr", {
   hw_late: "dépassé", hw_today: "aujourd'hui", hw_tomorrow: "demain", hw_inDays: d => "dans " + d + " j", hw_cardsEmpty: "Ajoute tes cartes de fidélité.",
   hw_scan: "Scanner un produit", hw_ingredients: "ingrédients", hw_healthEmpty: "Note ton poids ou ta tension.", hw_pregEmpty: "Indique la date du terme.",
   hw_born: "Bébé est là !", hw_sa: "SA", hw_daysLeft: d => "J-" + d + " avant le terme", hw_tri: n => n + (n === 1 ? "er" : "e") + " trimestre", hw_play: "Une petite partie ?",
-  dr_title: "Personnalise Sovée", dr_sub: "Habille Sovée avec tes récompenses", dr_open: "Personnalise Sovée",
+  dr_title: "Boutique", dr_sub: "Habille Sovée et Sovéa avec tes récompenses", dr_open: "Boutique",
   dr_random: "Au hasard", dr_reset: "Tenue de sport", dr_cat_hand: "En main", dr_cat_pose: "Poses", dr_new: "Nouveau !", dr_won: "Sovée a gagné :",
   dr_st_streak: "jours d'affilée", dr_st_days: "jours avec Sovée", dr_st_eq: "journées 17/17", dr_st_items: "objets",
   dr_cat_sex: "Sovée", dr_cat_hat: "Chapeaux", dr_cat_glasses: "Lunettes", dr_cat_mous: "Moustaches", dr_cat_top: "Hauts",
   dr_cat_pants: "Bas", dr_cat_shoes: "Chaussures", dr_cat_badge: "Badges", dr_cat_color: "Couleur",
-  dr_male: "Sovée homme", dr_female: "Sovée femme", dr_sexHelp: "Sovée femme a toujours de longs cheveux blonds 💛",
+  dr_male: "Sovée", dr_female: "Sovéa", dr_sexHelp: "",
   dr_catCount: (a, b) => a + " sur " + b + " gagnés. Touche un objet pour le mettre ou l'enlever.",
   dr_next: "Prochaines récompenses",
   dr_how: "Ouvre Sovée tous les jours, remplis Manger équilibré, scanne, cuisine et réussis les défis : chaque récompense débloque un nouvel objet pour Sovée.",
@@ -39,12 +39,12 @@ add("en", {
   hw_late: "expired", hw_today: "today", hw_tomorrow: "tomorrow", hw_inDays: d => "in " + d + " d", hw_cardsEmpty: "Add your loyalty cards.",
   hw_scan: "Scan a product", hw_ingredients: "ingredients", hw_healthEmpty: "Log your weight or blood pressure.", hw_pregEmpty: "Enter your due date.",
   hw_born: "Baby is here!", hw_sa: "weeks", hw_daysLeft: d => d + " days to go", hw_tri: n => "Trimester " + n, hw_play: "Fancy a game?",
-  dr_title: "Customise Sovée", dr_sub: "Dress Sovée with your rewards", dr_open: "Customise Sovée",
+  dr_title: "Shop", dr_sub: "Dress Sovée and Sovéa with your rewards", dr_open: "Shop",
   dr_random: "Random", dr_reset: "Sports outfit", dr_cat_hand: "In hand", dr_cat_pose: "Poses", dr_new: "New!", dr_won: "Sovée won:",
   dr_st_streak: "days in a row", dr_st_days: "days with Sovée", dr_st_eq: "17/17 days", dr_st_items: "items",
   dr_cat_sex: "Sovée", dr_cat_hat: "Hats", dr_cat_glasses: "Glasses", dr_cat_mous: "Moustaches", dr_cat_top: "Tops",
   dr_cat_pants: "Bottoms", dr_cat_shoes: "Shoes", dr_cat_badge: "Badges", dr_cat_color: "Colour",
-  dr_male: "Sovée (man)", dr_female: "Sovée (woman)", dr_sexHelp: "Sovée the woman always has long blond hair 💛",
+  dr_male: "Sovée", dr_female: "Sovéa", dr_sexHelp: "",
   dr_catCount: (a, b) => a + " of " + b + " won. Tap an item to put it on or take it off.",
   dr_next: "Next rewards",
   dr_how: "Open Sovée every day, fill in Balanced eating, scan, cook and win the challenges: every reward unlocks a new item for Sovée.",
@@ -59,11 +59,11 @@ add("en", {
 });
 add("es", {
   hw_edit: "Editar", hw_done: "Listo", hw_addWidget: "Añadir un widget", hw_sz_s: "Pequeño", hw_sz_m: "Mediano", hw_sz_l: "Grande",
-  dr_title: "Personaliza a Sovée", dr_sub: "Viste a Sovée con tus recompensas", dr_open: "Personaliza a Sovée",
+  dr_title: "Tienda", dr_sub: "Viste a Sovée y Sovéa con tus recompensas", dr_open: "Tienda",
   dr_random: "Al azar", dr_reset: "Ropa de deporte", dr_cat_hand: "En la mano", dr_cat_pose: "Poses", dr_new: "¡Nuevo!", dr_won: "Sovée ha ganado:",
   dr_st_streak: "días seguidos", dr_st_days: "días con Sovée", dr_st_eq: "días 17/17", dr_st_items: "objetos",
   dr_cat_hat: "Sombreros", dr_cat_glasses: "Gafas", dr_cat_mous: "Bigotes", dr_cat_top: "Camisetas", dr_cat_pants: "Pantalones",
-  dr_cat_shoes: "Zapatos", dr_cat_badge: "Insignias", dr_cat_color: "Color", dr_male: "Sovée hombre", dr_female: "Sovée mujer",
+  dr_cat_shoes: "Zapatos", dr_cat_badge: "Insignias", dr_cat_color: "Color", dr_male: "Sovée", dr_female: "Sovéa",
   dr_next: "Próximas recompensas", dr_nd_streak: n => n + " días seguidos", dr_nd_days: n => n + " días de uso"
 });
 })();

@@ -123,7 +123,12 @@ const WBY = {}; W.forEach(w => { WBY[w.key] = w; });
 ctx.widgets = W;
 
 /* ================= Disposition ================= */
-function defaults(tiles) { const m = tiles.map((x, i) => ({ id: "m:" + x.key, s: i === 0 ? "l" : "m" })); return m.slice(0, 1).concat([{ id: "w:sovee", s: "m" }, { id: "w:balance", s: "m" }], m.slice(1)); }
+// Premier lancement : Scan alimentaire tout en haut, puis Cartes de fidélité, puis les widgets et les autres modules
+function defaults(tiles) {
+  const first = ["food", "cards"], keys = first.filter(k => tiles.some(x => x.key === k)).concat(tiles.map(x => x.key).filter(k => !first.includes(k)));
+  const m = keys.map((k, i) => ({ id: "m:" + k, s: i < 2 ? "l" : "m" }));
+  return m.slice(0, 2).concat([{ id: "w:sovee", s: "m" }, { id: "w:balance", s: "m" }], m.slice(2));
+}
 function layout(tiles) {
   const H = settings.home = settings.home || {};
   if (!Array.isArray(H.items)) { H.items = defaults(tiles); saveSettings(); }
