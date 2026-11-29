@@ -1,0 +1,52 @@
+// Textes du module « Personnalise Sovée » (FR / EN / ES)
+(function () {
+const add = (lang, o) => Object.assign(window.I18N[lang], o);
+const pl = (n, s, p) => n + " " + (n > 1 ? p : s);
+add("fr", {
+  dr_title: "Personnalise Sovée", dr_sub: "Habille Sovée avec tes récompenses", dr_open: "Personnalise Sovée",
+  dr_random: "Au hasard", dr_reset: "Tout enlever", dr_new: "Nouveau !", dr_won: "Sovée a gagné :",
+  dr_st_streak: "jours d'affilée", dr_st_days: "jours avec Sovée", dr_st_eq: "journées 17/17", dr_st_items: "objets",
+  dr_cat_sex: "Sovée", dr_cat_hat: "Chapeaux", dr_cat_glasses: "Lunettes", dr_cat_mous: "Moustaches", dr_cat_top: "Hauts",
+  dr_cat_pants: "Bas", dr_cat_shoes: "Chaussures", dr_cat_badge: "Badges", dr_cat_color: "Couleur",
+  dr_male: "Sovée homme", dr_female: "Sovée femme", dr_sexHelp: "Sovée femme a toujours de longs cheveux blonds 💛",
+  dr_catCount: (a, b) => a + " sur " + b + " gagnés. Touche un objet pour le mettre ou l'enlever.",
+  dr_next: "Prochaines récompenses",
+  dr_how: "Ouvre Sovée tous les jours, remplis Manger équilibré, scanne, cuisine et réussis les défis : chaque récompense débloque un nouvel objet pour Sovée.",
+  dr_nd_free: () => "Offert", dr_nd_days: n => pl(n, "jour", "jours") + " d'utilisation", dr_nd_streak: n => n + " jours d'affilée",
+  dr_nd_eq: n => pl(n, "journée", "journées") + " à 17/17 (Manger équilibré)", dr_nd_eqhalf: n => pl(n, "journée", "journées") + " à 9 points ou plus",
+  dr_nd_scan: n => pl(n, "produit scanné", "produits scannés"), dr_nd_recipe: n => pl(n, "recette ouverte", "recettes ouvertes"),
+  dr_nd_veg: n => pl(n, "recette végétarienne", "recettes végétariennes"), dr_nd_wins: n => pl(n, "semaine de défis réussie", "semaines de défis réussies"),
+  dr_nd_shop: n => n + " articles cochés dans la liste de courses", dr_nd_water: n => pl(n, "journée", "journées") + " à 8 verres d'eau",
+  dr_nd_move: n => pl(n, "journée", "journées") + " avec une activité physique", dr_nd_fl: n => pl(n, "journée", "journées") + " à 5 fruits et légumes",
+  dr_nd_contrib: n => pl(n, "aliment ou composition ajouté", "aliments ou compositions ajoutés"),
+  dr_nd_xmas: () => "Ouvrir Sovée pendant les fêtes (1er décembre → 6 janvier)",
+  dr_nd_level: (n, name) => "Niveau " + n + (name ? " (" + name + ")" : ""), dr_nd_badge: b => "Badge « " + b + " »", dr_nd_ach: a => "Succès « " + a + " »"
+});
+add("en", {
+  dr_title: "Customise Sovée", dr_sub: "Dress Sovée with your rewards", dr_open: "Customise Sovée",
+  dr_random: "Random", dr_reset: "Take all off", dr_new: "New!", dr_won: "Sovée won:",
+  dr_st_streak: "days in a row", dr_st_days: "days with Sovée", dr_st_eq: "17/17 days", dr_st_items: "items",
+  dr_cat_sex: "Sovée", dr_cat_hat: "Hats", dr_cat_glasses: "Glasses", dr_cat_mous: "Moustaches", dr_cat_top: "Tops",
+  dr_cat_pants: "Bottoms", dr_cat_shoes: "Shoes", dr_cat_badge: "Badges", dr_cat_color: "Colour",
+  dr_male: "Sovée (man)", dr_female: "Sovée (woman)", dr_sexHelp: "Sovée the woman always has long blond hair 💛",
+  dr_catCount: (a, b) => a + " of " + b + " won. Tap an item to put it on or take it off.",
+  dr_next: "Next rewards",
+  dr_how: "Open Sovée every day, fill in Balanced eating, scan, cook and win the challenges: every reward unlocks a new item for Sovée.",
+  dr_nd_free: () => "Free", dr_nd_days: n => n + " day" + (n > 1 ? "s" : "") + " of use", dr_nd_streak: n => n + " days in a row",
+  dr_nd_eq: n => n + " day" + (n > 1 ? "s" : "") + " at 17/17 (Balanced eating)", dr_nd_eqhalf: n => n + " day" + (n > 1 ? "s" : "") + " at 9 points or more",
+  dr_nd_scan: n => n + " product" + (n > 1 ? "s" : "") + " scanned", dr_nd_recipe: n => n + " recipe" + (n > 1 ? "s" : "") + " opened",
+  dr_nd_veg: n => n + " vegetarian recipes", dr_nd_wins: n => n + " challenge week" + (n > 1 ? "s" : "") + " won",
+  dr_nd_shop: n => n + " items ticked in the shopping list", dr_nd_water: n => n + " day" + (n > 1 ? "s" : "") + " with 8 glasses of water",
+  dr_nd_move: n => n + " day" + (n > 1 ? "s" : "") + " with physical activity", dr_nd_fl: n => n + " day" + (n > 1 ? "s" : "") + " with 5 fruit and veg",
+  dr_nd_contrib: n => n + " food or ingredient list added", dr_nd_xmas: () => "Open Sovée during the holidays (1 December → 6 January)",
+  dr_nd_level: (n, name) => "Level " + n, dr_nd_badge: b => "Badge “" + b + "”", dr_nd_ach: a => "Achievement “" + a + "”"
+});
+add("es", {
+  dr_title: "Personaliza a Sovée", dr_sub: "Viste a Sovée con tus recompensas", dr_open: "Personaliza a Sovée",
+  dr_random: "Al azar", dr_reset: "Quitar todo", dr_new: "¡Nuevo!", dr_won: "Sovée ha ganado:",
+  dr_st_streak: "días seguidos", dr_st_days: "días con Sovée", dr_st_eq: "días 17/17", dr_st_items: "objetos",
+  dr_cat_hat: "Sombreros", dr_cat_glasses: "Gafas", dr_cat_mous: "Bigotes", dr_cat_top: "Camisetas", dr_cat_pants: "Pantalones",
+  dr_cat_shoes: "Zapatos", dr_cat_badge: "Insignias", dr_cat_color: "Color", dr_male: "Sovée hombre", dr_female: "Sovée mujer",
+  dr_next: "Próximas recompensas", dr_nd_streak: n => n + " días seguidos", dr_nd_days: n => n + " días de uso"
+});
+})();

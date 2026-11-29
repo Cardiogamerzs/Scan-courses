@@ -694,6 +694,7 @@ function xpInfo() {
   let lv = 0; while (lv < TH.length - 1 && xp >= TH[lv + 1]) lv++;
   return { xp, lv, name: P.LEVELS[lv], next: TH[lv + 1], from: TH[lv] };
 }
+ctx.plusApi = { xpInfo: () => xpInfo(), achState: () => achState() };
 (() => { // premier lancement : on ne fête pas les succès déjà acquis
   if (lsGet(ACH_KEY, null) == null) lsSet(ACH_KEY, achState().filter(a => a.done).map(a => a.k));
   const orig = ctx.track;
@@ -729,12 +730,12 @@ if (M && !M.__plus) {
   };
   M.__plus = true;
 }
+// L'ancien onglet « Mascotte » renvoie vers le module « Personnalise Sovée » (dress-ui.js)
 XT("progress", "mascot", () => "🎨 " + t("px_mascotTab"), body => {
-  const prev = h("div", { className: "optcard mascotprev" }); prev.innerHTML = M ? M.img(150) : "";
-  body.append(prev);
-  body.append(h("h3", { className: "sect", textContent: "🎩 " + t("px_hat") }), chips([["auto", "✨ " + t("px_hatAuto")]].concat(P.HAT_LIST), settings.mascot.hat, k => { settings.mascot.hat = k; saveSettings(); ctx.render(); }));
-  body.append(h("h3", { className: "sect", textContent: "🎨 " + t("px_tint") }), chips(P.TINTS.map(x => [x[0], x[1]]), settings.mascot.tint, k => { settings.mascot.tint = k; saveSettings(); ctx.render(); }));
-  body.append(sub(t("px_mascotHelp")));
+  const prev = h("div", { className: "optcard mascotprev" }); prev.innerHTML = window.SoveeDress ? SoveeDress.current(130) : (M ? M.img(150) : "");
+  const b = h("button", { type: "button", className: "btn primary full", textContent: "👕 " + t("dr_open") });
+  b.onclick = () => go("dress");
+  body.append(prev, b);
 });
 
 // Onglet demandé par un autre écran (ex. « ajouter un poids » depuis les objectifs)
