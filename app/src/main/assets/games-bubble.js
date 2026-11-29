@@ -6,31 +6,45 @@ const SG = window.SoveeGames;
 SG.text({
   bb_title: "Tir de bulles", bb_sub: "Sovée tire à l'élastique", bb_help: "Tire l'élastique vers le bas pour viser, puis lâche ! Touche la bulle de droite pour l'échanger.",
   bb_score: "Points", bb_win: n => "Toutes les bulles ont éclaté ! " + n + " points 🎉", bb_lose: n => "Les bulles sont arrivées en bas… " + n + " points", bb_say: ["Joli tir !", "Splash 💦", "Combo !", "En plein dans le mille 🎯", "Waouh !"],
-  bb_drop: "Attention, une rangée descend !", bb_combo: "COMBO", bb_super: "SUPER !", bb_mega: "MÉGA COMBO !", bb_lost: "Combo perdu…"
+  bb_drop: "Attention, une rangée descend !", bb_combo: "COMBO", bb_super: "SUPER !", bb_mega: "MÉGA COMBO !", bb_lost: "Combo perdu…",
+  bb_lvWin: (n, s) => "Niveau " + n + " réussi ! " + s + " points 🎉", bb_next: "Niveau suivant dans un instant…", bb_retry: "Réessayer", bb_pick: "Rejouer un niveau", bb_all: "Les 100 niveaux sont réussis, champion ! 🏆",
+  bb_bonus: { 20: "Bonus bombe 💣 : elle fait tout sauter autour !", 21: "Bonus arc-en-ciel 🌈 : il prend la couleur de ses voisines !", 22: "Bonus éclair ⚡ : il efface toute la rangée !" },
+  bb_stone: "Les cailloux 🪨 ne s'éclatent pas : fais-les tomber ou utilise une bombe !", bb_left: "tirs avant la descente"
 }, {
   bb_title: "Bubble shot", bb_sub: "Sovée shoots with a slingshot", bb_help: "Pull the band down to aim, then let go! Tap the bubble on the right to swap it.",
   bb_score: "Score", bb_win: n => "All bubbles popped! " + n + " points 🎉", bb_lose: n => "The bubbles reached the bottom… " + n + " points", bb_say: ["Nice shot!", "Splash 💦", "Combo!", "Bullseye 🎯", "Wow!"],
-  bb_drop: "Watch out, a row is coming down!", bb_combo: "COMBO", bb_super: "SUPER!", bb_mega: "MEGA COMBO!", bb_lost: "Combo lost…"
+  bb_drop: "Watch out, a row is coming down!", bb_combo: "COMBO", bb_super: "SUPER!", bb_mega: "MEGA COMBO!", bb_lost: "Combo lost…",
+  bb_lvWin: (n, s) => "Level " + n + " cleared! " + s + " points 🎉", bb_next: "Next level coming up…", bb_retry: "Try again", bb_pick: "Replay a level", bb_all: "All 100 levels done, champion! 🏆",
+  bb_bonus: { 20: "Bomb bonus 💣: it blows up everything around!", 21: "Rainbow bonus 🌈: it takes its neighbours' colour!", 22: "Lightning bonus ⚡: it clears the whole row!" },
+  bb_stone: "Stones 🪨 don't pop: make them fall or use a bomb!", bb_left: "shots before the drop"
 });
 const COLORS = [["#ff6b6b", "🍓"], ["#ffa94d", "🍊"], ["#ffd43b", "🍋"], ["#69db7c", "🥝"], ["#4dabf7", "🫐"], ["#b197fc", "🍇"]];
-const CONF = { easy: { c: 4, rows: 5, drop: 8, aim: 3 }, medium: { c: 5, rows: 6, drop: 6, aim: 2 }, hard: { c: 6, rows: 7, drop: 5, aim: 1 } };
+// Niveaux : plus on avance, plus il y a de couleurs, de rangées et de cailloux, et plus le plafond descend vite
+const BASE = { easy: { c: 3, rows: 4, drop: 10, aim: 3, st: 0 }, medium: { c: 4, rows: 5, drop: 8, aim: 2, st: 1 }, hard: { c: 5, rows: 6, drop: 8, aim: 2, st: 2 } };
+const MAXL = 100, STONE = 6, BOMB = 20, RAIN = 21, BOLT = 22;
+function conf(diff, n) {
+  const b = BASE[diff];
+  return { c: Math.min(6, b.c + Math.floor((n - 1) / 12)), rows: Math.min(8, b.rows + Math.floor((n - 1) / 12)), drop: Math.max(4, b.drop - Math.floor((n - 1) / 12)),
+    aim: Math.max(1, b.aim - Math.floor(n / 45)), stones: n < 6 ? 0 : Math.min(12, b.st + Math.floor((n - 4) / 6)) };
+}
 const W = 360, H = 560, COLS = 9, R = W / (COLS * 2), ROWH = R * Math.sqrt(3), LINE = H - 128;
 const SX = W / 2, SY = H - 70;
 let level = SG.get("bubble:lvl", "easy");
+const levels = () => SG.get("bubble:levels", { easy: 1, medium: 1, hard: 1 });
 
 SG.add({
   key: "bubble", color: "linear-gradient(135deg,#4dabf7,#845ef7)", title: () => SG.t("bb_title"), sub: () => SG.t("bb_sub"),
-  info: () => { const b = SG.get("bubble:best", 0); return b ? "⭐ " + b : ""; },
+  info: () => SG.t("gm_level", levels()[level] || 1),
   render(S, G) {
     const { h, t, art, sfx } = G;
-    const cf = CONF[level];
+    let lv = Math.min(MAXL, levels()[level] || 1), cf = conf(level, lv);
     const canvas = h("canvas", { className: "bbcanvas" });
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = W * dpr; canvas.height = H * dpr;
     const cx = canvas.getContext("2d"); cx.scale(dpr, dpr);
     const talk = S.talk;
     const multEl = h("span", { className: "gpill bbmult" });
-    const scoreEl = h("span", { className: "gpill" });
+    const scoreEl = h("span", { className: "gpill" }), lvEl = h("span", { className: "gpill" }), leftEl = h("span", { className: "gpill bbleft" });
     // Images
     const sprites = COLORS.map(([col, emo]) => {
       const c = document.createElement("canvas"), s = Math.ceil(R * 2 * dpr); c.width = c.height = s;
@@ -42,13 +56,29 @@ SG.add({
       x.font = Math.round(R * 1.05) + "px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(emo, R, R + 1);
       return c;
     });
+    const special = (bg, emo) => {
+      const c = document.createElement("canvas"), s = Math.ceil(R * 2 * dpr); c.width = c.height = s;
+      const x = c.getContext("2d"); x.scale(dpr, dpr);
+      const gr = x.createRadialGradient(R * 0.7, R * 0.6, R * 0.2, R, R, R);
+      bg.forEach((col, i) => gr.addColorStop(i / (bg.length - 1), col));
+      x.fillStyle = gr; x.beginPath(); x.arc(R, R, R - 0.8, 0, Math.PI * 2); x.fill();
+      x.strokeStyle = "rgba(0,0,0,.3)"; x.lineWidth = 1.4; x.stroke();
+      x.font = Math.round(R * 1.1) + "px sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(emo, R, R + 1);
+      return c;
+    };
+    sprites[STONE] = special(["#e9ecef", "#868e96", "#495057"], "🪨");
+    sprites[BOMB] = special(["#ffffff", "#495057", "#212529"], "💣");
+    sprites[RAIN] = special(["#ff6b6b", "#ffd43b", "#69db7c", "#4dabf7", "#b197fc"], "🌈");
+    sprites[BOLT] = special(["#fff9db", "#fcc419", "#e67700"], "⚡");
+    const spr = v => sprites[v] || sprites[0];
+    const tint = v => v < STONE ? COLORS[v][0] : v === STONE ? "#adb5bd" : v === BOMB ? "#ff922b" : v === RAIN ? "#f783ac" : "#ffd43b";
     function shade(hex) { const n = parseInt(hex.slice(1), 16); const f = v => Math.round(v * 0.62); return "rgb(" + f(n >> 16) + "," + f((n >> 8) & 255) + "," + f(n & 255) + ")"; }
     const sovee = art.toImage(art.hero({ size: 90, mood: "cheer", arms: "none", glasses: true }));
     const soveeSad = art.toImage(art.hero({ size: 90, mood: "sad", arms: "none", glasses: true }));
     // Repères du dessin de Sovée (viewBox -14 -4 148 134) pour lui dessiner des bras qui tiennent l'élastique
     const IX = SX - 132, IY = H - 108, IK = 90 / 148, sh = (x, y) => [IX + (x + 14) * IK, IY + (y + 4) * IK];
     // État
-    let rows, p0, cur, next, shot, falling, pops, score, misses, over, aim, shots, streak = 0, fx = [], parts = [], flash = 0, flashCol = "#fff", shake = 0;
+    let rows, p0, cur, next, shot, falling, pops, score, left, over, aim, shots, bonusQ = 0, streak = 0, fx = [], parts = [], flash = 0, flashCol = "#fff", shake = 0;
     // Combo : chaque tir réussi d'affilée augmente le multiplicateur (x2, x3…)
     const mult = () => Math.min(8, 1 + streak);
     function showMult() { const m = 1 + (streak || 0); multEl.textContent = m > 1 ? "🔥 x" + Math.min(8, m) : "x1"; multEl.classList.toggle("hot", m > 1); multEl.classList.remove("bump"); void multEl.offsetWidth; if (m > 1) multEl.classList.add("bump"); }
@@ -58,13 +88,34 @@ SG.add({
     const odd = r => (r + p0) % 2 === 1;
     const ncols = r => odd(r) ? COLS - 1 : COLS;
     const pos = (r, c) => [R + c * 2 * R + (odd(r) ? R : 0), R + r * ROWH];
-    function present() { const s = new Set(); rows.forEach(row => row.forEach(v => { if (v >= 0) s.add(v); })); return [...s]; }
-    function newRow(r) { return Array.from({ length: ncols(r) }, () => Math.floor(Math.random() * cf.c)); }
-    function reset() {
-      p0 = 0; rows = []; for (let r = 0; r < cf.rows; r++) rows.push(newRow(r));
-      cur = rnd(present()); next = rnd(present()); shot = null; falling = []; pops = []; score = 0; misses = 0; over = false; aim = null; shots = 0; streak = 0; fx = []; parts = []; flash = 0; shake = 0; showMult();
+    function present() { const s = new Set(); rows.forEach(row => row.forEach(v => { if (v >= 0 && v < STONE) s.add(v); })); return s.size ? [...s] : [0]; }
+    const colored = () => rows.some(row => row.some(v => v >= 0 && v < STONE));
+    // Prochaine bulle : un bonus gagné passe en priorité
+    function deal() { if (bonusQ > 0) { bonusQ--; const b = SG.pick([BOMB, RAIN, BOLT, RAIN, BOMB]); setTimeout(() => { if (!over) talk.say(t("bb_bonus")[b], "cheer", "thumb"); }, 300); return b; } return rnd(present()); }
+    function giveBonus(x, y) { bonusQ++; floatText(x, y, "🎁 BONUS !", "#63e6be", 26); sfx("promote"); }
+    // Grille du niveau : toujours la même pour un même niveau, avec des grappes de couleurs
+    function build() {
+      const R2 = SG.rng((lv * 7919 + level.length * 104729) >>> 0);
+      p0 = 0; rows = [];
+      for (let r = 0; r < cf.rows; r++) {
+        const row = [];
+        for (let c = 0; c < ncols(r); c++) {
+          let v = Math.floor(R2() * cf.c);
+          if (c > 0 && R2() < 0.4) v = row[c - 1];
+          else if (r > 0 && R2() < 0.35) v = rows[r - 1][Math.min(c, rows[r - 1].length - 1)];
+          row.push(v);
+        }
+        rows.push(row);
+      }
+      for (let k = 0; k < cf.stones; k++) { const r = 1 + Math.floor(R2() * (cf.rows - 1)), c = Math.floor(R2() * ncols(r)); if (rows[r]) rows[r][c] = STONE; }
     }
-    reset();
+    function reset() {
+      cf = conf(level, lv); build();
+      bonusQ = level === "hard" ? 0 : 1;
+      cur = rnd(present()); next = rnd(present()); shot = null; falling = []; pops = []; score = 0; left = cf.drop; over = false; aim = null; shots = 0; streak = 0; fx = []; parts = []; flash = 0; shake = 0; showMult();
+      lvEl.textContent = "🫧 " + t("gm_level", lv) + "/" + MAXL; scoreEl.textContent = "⭐ 0"; showLeft();
+    }
+    function showLeft() { leftEl.textContent = "⬇️ " + left; leftEl.classList.toggle("warn", left <= 2); leftEl.title = t("bb_left"); }
     function nb(r, c) {
       const o = [[r, c - 1], [r, c + 1]];
       const d = odd(r) ? [0, 1] : [-1, 0];
@@ -83,15 +134,34 @@ SG.add({
       return best;
     }
     function land(x, y, col) {
-      const s = snap(x, y); if (!s) return;
-      const [r, c] = s; rows[r][c] = col;
-      // Groupe de la même couleur
-      const seen = new Set([r + "," + c]), q = [[r, c]], grp = [];
-      while (q.length) { const [a, b] = q.pop(); grp.push([a, b]); nb(a, b).forEach(([x2, y2]) => { const k = x2 + "," + y2; if (!seen.has(k) && rows[x2][y2] === col) { seen.add(k); q.push([x2, y2]); } }); }
-      if (grp.length >= 3) {
+      const sn = snap(x, y); if (!sn) return;
+      const [r, c] = sn;
+      const [lx, ly] = pos(r, c);
+      let grp = null, kind = "match";
+      if (col === BOMB) {
+        // Bombe : tout ce qui est à moins de deux cases saute, cailloux compris
+        grp = []; rows.forEach((row, a) => row.forEach((v, b) => { if (v < 0) return; const [px, py] = pos(a, b); if ((px - lx) ** 2 + (py - ly) ** 2 <= (R * 4.3) ** 2) grp.push([a, b]); }));
+        kind = "bomb"; flash = 0.8; flashCol = "#ff922b"; shake = 12; sfx("boom");
+      } else if (col === BOLT) {
+        // Éclair : toute la rangée disparaît
+        grp = []; rows[r].forEach((v, b) => { if (v >= 0) grp.push([r, b]); });
+        kind = "bolt"; flash = 0.9; flashCol = "#fff3bf"; shake = 8; sfx("check");
+      } else {
+        if (col === RAIN) {
+          // Arc-en-ciel : prend la couleur la plus présente autour de lui
+          const cnt = {}; nb(r, c).forEach(([a, b]) => { const v = rows[a][b]; if (v >= 0 && v < STONE) cnt[v] = (cnt[v] || 0) + 1; });
+          const ks = Object.keys(cnt).sort((p, q) => cnt[q] - cnt[p]); col = ks.length ? +ks[0] : rnd(present());
+          burst(lx, ly, "#f783ac", 10);
+        }
+        rows[r][c] = col;
+        const seen = new Set([r + "," + c]), q = [[r, c]]; grp = [];
+        while (q.length) { const [a, b] = q.pop(); grp.push([a, b]); nb(a, b).forEach(([x2, y2]) => { const k = x2 + "," + y2; if (!seen.has(k) && rows[x2][y2] === col) { seen.add(k); q.push([x2, y2]); } }); }
+        if (grp.length < 3) grp = null;
+      }
+      if (grp && grp.length) {
         const m = mult();
         let cxs = 0, cys = 0;
-        grp.forEach(([a, b], k) => { const [px, py] = pos(a, b); cxs += px; cys += py; pops.push({ x: px, y: py, col: rows[a][b], t: -k * 2 }); burst(px, py, COLORS[rows[a][b]][0], 6); rows[a][b] = -1; setTimeout(() => sfx("pop"), k * 45); });
+        grp.forEach(([a, b], k) => { const v = rows[a][b], [px, py] = pos(a, b); cxs += px; cys += py; pops.push({ x: px, y: py, col: v, t: -k * 2 }); burst(px, py, tint(v), 6); rows[a][b] = -1; setTimeout(() => sfx("pop"), k * 45); });
         let gain = grp.length * 10 * m;
         // Bulles qui ne tiennent plus
         const keep = new Set(), st = [];
@@ -104,36 +174,47 @@ SG.add({
         score += gain;
         const mx = cxs / grp.length, my = cys / grp.length, big = grp.length + fell;
         floatText(mx, my, "+" + gain, "#ffe066", 20 + Math.min(16, big * 1.5));
-        if (m > 1) { floatText(W / 2, H * 0.42, t("bb_combo") + " x" + m + " !", "#ff8787", 30 + m * 2); sfx("promote"); }
-        if (big >= 6) { flash = 1; flashCol = big >= 10 ? "#ffd43b" : "#ffffff"; shake = big >= 10 ? 14 : 8; floatText(W / 2, H * 0.32, big >= 10 ? t("bb_mega") : t("bb_super"), big >= 10 ? "#ffd43b" : "#74c0fc", big >= 10 ? 40 : 34); sfx("win"); talk.say(SG.pick(t("bb_say")), "cheer", "up"); }
+        if (m > 1) { floatText(W / 2, H * 0.42, t("bb_combo") + " x" + m + " !", "#ff8787", 30 + m * 2); if (kind === "match") sfx("promote"); }
+        if (big >= 6) { flash = Math.max(flash, 1); if (kind === "match") flashCol = big >= 10 ? "#ffd43b" : "#ffffff"; shake = Math.max(shake, big >= 10 ? 14 : 8); floatText(W / 2, H * 0.32, big >= 10 ? t("bb_mega") : t("bb_super"), big >= 10 ? "#ffd43b" : "#74c0fc", big >= 10 ? 40 : 34); sfx("win"); talk.say(SG.pick(t("bb_say")), "cheer", "up"); }
         else if (m > 2 || Math.random() < 0.25) talk.say(SG.pick(t("bb_say")), "cheer", "up");
         streak++; showMult();
-        misses = 0;
+        // Bonus gagnés : tous les 3 tirs réussis d'affilée, ou une grosse chute
+        if (kind === "match" && (streak % 3 === 0 || fell >= 5)) giveBonus(mx, my - 30);
       } else {
         sfx("stick");
         if (streak > 1) floatText(W / 2, H * 0.45, t("bb_lost"), "#adb5bd", 20);
         streak = 0; showMult();
-        misses++;
-        if (misses >= cf.drop) {
-          misses = 0; p0 ^= 1;
-          const pr = present(); rows.unshift(Array.from({ length: ncols(0) }, () => pr.length ? rnd(pr) : Math.floor(Math.random() * cf.c)));
-          talk.say(t("bb_drop"), "wow", "down"); sfx("rumble"); shake = 6;
-        }
       }
+      // Le plafond descend d'une rangée tous les « drop » tirs
+      left--;
+      if (left <= 0 && colored()) {
+        left = cf.drop; p0 ^= 1;
+        const pr = present(); rows.unshift(Array.from({ length: ncols(0) }, () => Math.random() < 0.03 * Math.min(3, cf.stones) ? STONE : rnd(pr)));
+        talk.say(t("bb_drop"), "wow", "down"); sfx("rumble"); shake = Math.max(shake, 6);
+      } else if (left === 1) sfx("tap");
+      showLeft();
       while (rows.length && rows[rows.length - 1].every(v => v < 0)) rows.pop();
       scoreEl.textContent = "⭐ " + score;
-      // Fin ?
-      if (!rows.length || rows.every(row => row.every(v => v < 0))) return end(true);
+      // Fin ? Plus aucune bulle de couleur : les cailloux restants tombent
+      if (!colored()) {
+        rows.forEach((row, a) => row.forEach((v, b) => { if (v >= 0) { const [px, py] = pos(a, b); falling.push({ x: px, y: py, vy: 0, vx: (Math.random() - 0.5) * 2, col: v }); rows[a][b] = -1; } }));
+        return end(true);
+      }
       for (let a = 0; a < rows.length; a++) if (rows[a].some(v => v >= 0) && pos(a, 0)[1] + R > LINE) return end(false);
-      const pr = present(); if (!pr.includes(cur)) cur = rnd(pr); if (!pr.includes(next)) next = rnd(pr);
+      const pr = present(); if (cur < STONE && !pr.includes(cur)) cur = rnd(pr); if (next < STONE && !pr.includes(next)) next = rnd(pr);
     }
     function end(won) {
       over = true;
+      if (won) { score += 50 * lv; scoreEl.textContent = "⭐ " + score; }
       const best = SG.get("bubble:best", 0); if (score > best) SG.set("bubble:best", score);
       if (won) SG.win("bubble"); else SG.lose("bubble");
-      const msg = won ? t("bb_win", score) : t("bb_lose", score);
+      const last = won && lv >= MAXL, nextLv = Math.min(MAXL, lv + 1);
+      if (won) { const L = levels(); L[level] = Math.max(L[level] || 1, nextLv); SG.set("bubble:levels", L); }
+      const msg = won ? t("bb_lvWin", lv, score) + (last ? " " + t("bb_all") : "") : t("bb_lose", score);
       talk.say(msg, won ? "cheer" : "sad", won ? "up" : "down");
-      setTimeout(() => G.finish({ won, title: won ? t("gm_won") : t("gm_lost"), text: msg, art: art.hero({ size: 90, mood: won ? "cheer" : "sad", arms: won ? "up" : "down", glasses: won }), again: () => { reset(); scoreEl.textContent = "⭐ 0"; } }), 600);
+      setTimeout(() => G.finish(won
+        ? { won, title: last ? t("bb_all") : t("gm_won"), text: last ? msg : t("bb_next"), auto: 2300, art: art.hero({ size: 90, mood: "cheer", arms: "up", glasses: true }), again: () => { lv = nextLv; reset(); } }
+        : { won, title: t("gm_lost"), text: msg, againLabel: t("bb_retry"), art: art.hero({ size: 90, mood: "sad", arms: "down" }), again: () => reset() }), 700);
     }
     // Visée
     const toLocal = e => { const b = canvas.getBoundingClientRect(); return [(e.clientX - b.left) * W / b.width, (e.clientY - b.top) * H / b.height]; };
@@ -161,7 +242,7 @@ SG.add({
       if (L < 14) return;
       let ang = Math.atan2(dy, dx); const lim = 0.12; ang = Math.max(-Math.PI + lim, Math.min(-lim, ang));
       shot = { x: SX, y: SY, vx: Math.cos(ang) * 11, vy: Math.sin(ang) * 11, col: cur }; sfx("shoot");
-      cur = next; const pr = present(); next = pr.length ? rnd(pr) : 0; shots++;
+      cur = next; next = deal(); shots++;
     };
     canvas.addEventListener("pointerup", release); canvas.addEventListener("pointercancel", release);
     // Trajectoire prévue
@@ -207,11 +288,11 @@ SG.add({
       cx.fillStyle = bg; cx.fillRect(0, 0, W, H);
       // ligne de danger
       cx.strokeStyle = "rgba(255,107,107,.55)"; cx.setLineDash([6, 6]); cx.lineWidth = 2; cx.beginPath(); cx.moveTo(0, LINE); cx.lineTo(W, LINE); cx.stroke(); cx.setLineDash([]);
-      rows.forEach((row, a) => row.forEach((v, b) => { if (v < 0) return; const [x, y] = pos(a, b); cx.drawImage(sprites[v], x - R, y - R, R * 2, R * 2); }));
-      falling.forEach(f => { cx.globalAlpha = 0.85; cx.drawImage(sprites[f.col], f.x - R, f.y - R, R * 2, R * 2); cx.globalAlpha = 1; });
-      pops.forEach(p => { if (p.t < 0) { const [x, y] = [p.x, p.y]; cx.drawImage(sprites[p.col], x - R, y - R, R * 2, R * 2); return; } cx.strokeStyle = COLORS[p.col][0]; cx.lineWidth = 3; cx.globalAlpha = 1 - p.t / 12; cx.beginPath(); cx.arc(p.x, p.y, R + p.t * 1.6, 0, Math.PI * 2); cx.stroke(); cx.globalAlpha = 1; });
+      rows.forEach((row, a) => row.forEach((v, b) => { if (v < 0) return; const [x, y] = pos(a, b); cx.drawImage(spr(v), x - R, y - R, R * 2, R * 2); }));
+      falling.forEach(f => { cx.globalAlpha = 0.85; cx.drawImage(spr(f.col), f.x - R, f.y - R, R * 2, R * 2); cx.globalAlpha = 1; });
+      pops.forEach(p => { if (p.t < 0) { const [x, y] = [p.x, p.y]; cx.drawImage(spr(p.col), x - R, y - R, R * 2, R * 2); return; } cx.strokeStyle = tint(p.col); cx.lineWidth = 3; cx.globalAlpha = 1 - p.t / 12; cx.beginPath(); cx.arc(p.x, p.y, R + p.t * 1.6, 0, Math.PI * 2); cx.stroke(); cx.globalAlpha = 1; });
       // Sovée et le lance-pierre
-      const img = over && !rows.every(r => r.every(v => v < 0)) ? soveeSad : sovee;
+      const img = over && colored() ? soveeSad : sovee;
       if (img.complete && img.naturalWidth) cx.drawImage(img, IX, IY, 90, 90 * img.naturalHeight / img.naturalWidth);
       // Bras de Sovée : l'un salue, l'autre tient la bulle dans l'élastique
       const arm = (from, to) => { cx.lineCap = "round"; cx.strokeStyle = "#2b1418"; cx.lineWidth = 5.5; cx.beginPath(); cx.moveTo(from[0], from[1]); cx.quadraticCurveTo((from[0] + to[0]) / 2, Math.max(from[1], to[1]) + 8, to[0], to[1]); cx.stroke(); cx.strokeStyle = "#b71d2a"; cx.lineWidth = 2.6; cx.stroke(); cx.fillStyle = "#fff"; cx.strokeStyle = "#2b1418"; cx.lineWidth = 2; cx.beginPath(); cx.arc(to[0], to[1], 5.5, 0, Math.PI * 2); cx.fill(); cx.stroke(); };
@@ -227,11 +308,11 @@ SG.add({
       cx.strokeStyle = "#7cc242"; cx.lineWidth = 3.5;
       cx.beginPath(); cx.moveTo(fx1, fy); cx.lineTo(bx, by + R * 0.4); cx.lineTo(fx2, fy); cx.stroke();
       if (aim) preview();
-      if (!shot && !over) cx.drawImage(sprites[cur], bx - R, by - R, R * 2, R * 2);
+      if (!shot && !over) cx.drawImage(spr(cur), bx - R, by - R, R * 2, R * 2);
       arm(rs, shot || over ? [rs[0] + 16, rs[1] + 18] : [bx - R * 0.7, by + R * 0.5]);
-      if (shot) cx.drawImage(sprites[shot.col], shot.x - R, shot.y - R, R * 2, R * 2);
+      if (shot) cx.drawImage(spr(shot.col), shot.x - R, shot.y - R, R * 2, R * 2);
       // Bulle suivante
-      if (!over) { cx.globalAlpha = 0.95; cx.drawImage(sprites[next], NX - R, NY - R, R * 2, R * 2); cx.globalAlpha = 1; cx.fillStyle = "rgba(255,255,255,.7)"; cx.font = "11px sans-serif"; cx.textAlign = "center"; cx.fillText("⇄", NX, NY - R - 5); }
+      if (!over) { cx.globalAlpha = 0.95; cx.drawImage(spr(next), NX - R, NY - R, R * 2, R * 2); cx.globalAlpha = 1; cx.fillStyle = "rgba(255,255,255,.7)"; cx.font = "11px sans-serif"; cx.textAlign = "center"; cx.fillText("⇄", NX, NY - R - 5); }
       // Éclats, textes de combo, flash
       parts.forEach(p => { cx.globalAlpha = 1 - p.t / 40; cx.fillStyle = p.col; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, Math.PI * 2); cx.fill(); });
       cx.globalAlpha = 1;
@@ -249,12 +330,20 @@ SG.add({
     let raf = 0;
     const loop = () => { if (!document.body.contains(canvas)) return; step(); drawScene(); raf = requestAnimationFrame(loop); };
     G.onLeave(() => cancelAnimationFrame(raf));
-    scoreEl.textContent = "⭐ 0";
     S.diff = { cur: level, pick: k => { level = k; SG.set("bubble:lvl", k); G.rerender(); } };
-    S.fresh = () => { reset(); scoreEl.textContent = "⭐ 0"; };
-    S.main.append(h("div", { className: "sutop" }, scoreEl, multEl, h("span", { className: "gpill", textContent: "🏅 " + SG.get("bubble:best", 0) })), h("div", { className: "bbwrap" }, canvas));
-    S.bar.append(G.btn("✨ " + t("gm_new"), S.fresh));
-    talk.say(t("bb_help"), "happy", "wave");
+    S.fresh = () => reset();
+    S.options = sh => {
+      // Rejouer un niveau déjà débloqué
+      const L = levels()[level] || 1;
+      sh.append(h("h3", { className: "shh", textContent: "🫧 " + t("bb_pick") }));
+      const row = h("div", { className: "sllv" });
+      for (let n = 1; n <= Math.min(MAXL, L); n++) { const b = h("button", { type: "button", className: "sllvb" + (n === lv ? " on" : ""), textContent: String(n) }); b.onclick = () => { lv = n; document.querySelector("#layer").textContent = ""; const ov = S.scr.querySelector(".gover"); if (ov) ov.remove(); reset(); }; row.append(b); }
+      sh.append(row);
+    };
+    S.main.append(h("div", { className: "sutop" }, lvEl, scoreEl, multEl, leftEl), h("div", { className: "bbwrap" }, canvas));
+    S.bar.append(G.btn("↺ " + t("bb_retry"), () => reset()));
+    reset();
+    talk.say(t("bb_help") + (cf.stones ? " " + t("bb_stone") : ""), "happy", "wave");
     requestAnimationFrame(loop);
   }
 });

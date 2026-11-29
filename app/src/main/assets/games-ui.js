@@ -47,11 +47,16 @@ let leave = [];           // à appeler en quittant un jeu (minuteurs…)
 function stopGame() { leave.forEach(f => { try { f(); } catch (e) {} }); leave = []; }
 
 // Bruitages générés (Web Audio) : rien à télécharger, l'APK ne grossit pas
-let AC = null;
+let AC = null, MASTER = null;
+// Volume propre à chaque jeu : 0 à 10, et coupé ou non
+SG.vol = key => { const v = SG.get("vol", {})[key || cur || "_"]; return v || { v: 7, off: false }; };
+SG.setVol = (key, o) => { const all = SG.get("vol", {}); all[key || cur || "_"] = o; SG.set("vol", all); };
 function sfx(name) {
-  if (SG.get("mute", false)) return;
+  const V = SG.vol(); if (V.off || !V.v) return;
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (!MASTER) { MASTER = AC.createGain(); MASTER.connect(AC.destination); }
+    MASTER.gain.value = Math.pow(V.v / 10, 1.6) * 1.3;
     if (AC.state === "suspended") AC.resume();
     const now = AC.currentTime;
     const tone = (f, d, o) => {
@@ -62,7 +67,7 @@ function sfx(name) {
       g.gain.setValueAtTime(0.0001, now + (o.at || 0));
       g.gain.exponentialRampToValueAtTime(o.vol || 0.25, now + (o.at || 0) + 0.01);
       g.gain.exponentialRampToValueAtTime(0.0001, now + (o.at || 0) + d);
-      osc.connect(g); g.connect(AC.destination); osc.start(now + (o.at || 0)); osc.stop(now + (o.at || 0) + d + 0.02);
+      osc.connect(g); g.connect(MASTER); osc.start(now + (o.at || 0)); osc.stop(now + (o.at || 0) + d + 0.02);
     };
     const noise = (d, o) => {
       o = o || {};
@@ -70,15 +75,16 @@ function sfx(name) {
       for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, o.decay || 3);
       const src = AC.createBufferSource(), g = AC.createGain(), f = AC.createBiquadFilter();
       f.type = o.filter || "lowpass"; f.frequency.value = o.freq || 1200;
-      g.gain.value = o.vol || 0.35; src.buffer = buf; src.connect(f); f.connect(g); g.connect(AC.destination); src.start(now + (o.at || 0));
+      g.gain.value = o.vol || 0.35; src.buffer = buf; src.connect(f); f.connect(g); g.connect(MASTER); src.start(now + (o.at || 0));
     };
     const S = {
-      move: () => { noise(0.07, { freq: 900, vol: 0.5, decay: 6 }); tone(180, 0.06, { type: "triangle", vol: 0.2 }); },          // pièce posée sur le bois
-      capture: () => { noise(0.12, { freq: 1500, vol: 0.6, decay: 4 }); tone(140, 0.1, { type: "triangle", vol: 0.3 }); tone(90, 0.12, { type: "sine", vol: 0.25, at: 0.03 }); },
-      check: () => { tone(880, 0.12, { type: "square", vol: 0.12 }); tone(660, 0.16, { type: "square", vol: 0.12, at: 0.12 }); },
-      promote: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.14, { type: "triangle", vol: 0.2, at: i * 0.07 })),
+      // Échecs et dames : petits « toc » doux, comme une pièce posée sur un plateau feutré
+      move: () => { tone(330, 0.09, { vol: 0.16, to: 220 }); noise(0.05, { freq: 380, vol: 0.18, decay: 8 }); },
+      capture: () => { tone(280, 0.1, { vol: 0.16, to: 190 }); tone(420, 0.08, { vol: 0.08, at: 0.06, to: 300 }); noise(0.06, { freq: 420, vol: 0.2, decay: 7 }); },
+      check: () => { tone(740, 0.22, { vol: 0.08 }); tone(988, 0.3, { vol: 0.07, at: 0.1 }); },
+      promote: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.2, { vol: 0.1, at: i * 0.08 })),
       win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i > 3 ? 0.3 : 0.16, { type: "triangle", vol: 0.22, at: i * 0.11 })),
-      lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, 0.28, { type: "sawtooth", vol: 0.09, at: i * 0.2 })),
+      lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, 0.3, { type: "triangle", vol: 0.12, at: i * 0.2 })),
       tap: () => tone(1200, 0.04, { type: "sine", vol: 0.12 }),
       good: () => { tone(880, 0.08, { type: "sine", vol: 0.18 }); tone(1320, 0.12, { type: "sine", vol: 0.16, at: 0.07 }); },
       bad: () => tone(220, 0.18, { type: "square", vol: 0.08, to: 150 }),
@@ -102,6 +108,20 @@ function sfx(name) {
   } catch (e) {}
 }
 SG.sfx = sfx;
+// Réglage du volume du jeu ouvert : couper, moins fort, 10 crans, plus fort
+function volumeRow(onChange) {
+  const row = h("div", { className: "optcard gvol" });
+  const mute = h("button", { type: "button", className: "gvb" }), minus = h("button", { type: "button", className: "gvb", textContent: "−" }), plus = h("button", { type: "button", className: "gvb", textContent: "+" });
+  const bars = h("div", { className: "gvbars" });
+  const cells = Array.from({ length: 10 }, (_, i) => { const c = h("button", { type: "button", className: "gvc", ariaLabel: String(i + 1) }); c.style.height = (30 + i * 7) + "%"; c.onclick = () => set(i + 1); bars.append(c); return c; });
+  function draw() { const V = SG.vol(); const on = !V.off && V.v > 0; mute.textContent = on ? "🔊" : "🔇"; mute.classList.toggle("off", !on); cells.forEach((c, i) => c.classList.toggle("on", on && i < V.v)); if (onChange) onChange(); }
+  function set(v) { v = Math.max(0, Math.min(10, v)); SG.setVol(null, { v, off: v === 0 }); draw(); if (v) sfx("good"); }
+  mute.onclick = () => { const V = SG.vol(); const on = !V.off && V.v > 0; SG.setVol(null, { v: V.v || 5, off: on }); draw(); if (!on) sfx("good"); };
+  minus.onclick = () => { const V = SG.vol(); set((V.off ? 0 : V.v) - 1); };
+  plus.onclick = () => { const V = SG.vol(); set((V.off ? 0 : V.v) + 1); };
+  row.append(h("div", { className: "gvt", textContent: t("gm_sound") }), h("div", { className: "gvline" }, mute, minus, bars, plus));
+  draw(); return row;
+}
 // Couleurs unies des plateaux (échecs, dames)
 const BOARDS = { rose: ["#fde8ec", "#e98ba0"], bleu: ["#eef3f7", "#5b8fb0"], vert: ["#eef2e2", "#7fa65a"], bois: ["#f3dfc1", "#b07d52"], gris: ["#ececec", "#8f9aa6"], violet: ["#f1eafc", "#9b7fd1"] };
 // Outils communs passés aux jeux
@@ -246,7 +266,12 @@ VIEWS.games = root => {
   back.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>';
   back.onclick = () => window.onBack();
   const opt = h("button", { type: "button", className: "gopt" });
-  top.append(back, h("h1", { textContent: g.title() }), opt);
+  // Bouton son : touche = couper / remettre ; les crans de volume sont dans ⚙️
+  const snd = h("button", { type: "button", className: "gopt gsnd" });
+  const sndIcon = () => { const V = SG.vol(); snd.textContent = V.off || !V.v ? "🔇" : V.v < 4 ? "🔈" : V.v < 8 ? "🔉" : "🔊"; };
+  snd.onclick = () => { const V = SG.vol(); SG.setVol(null, { v: V.v || 5, off: !(V.off || !V.v) ? true : false }); sndIcon(); sfx("good"); };
+  sndIcon();
+  top.append(back, h("h1", { textContent: g.title() }), snd, opt);
   const talk = G.talker();
   const main = h("div", { className: "gmain" }), bar = h("div", { className: "gbar" });
   scr.append(top, talk, main, bar); root.append(scr);
@@ -258,9 +283,7 @@ VIEWS.games = root => {
     sh.append(h("h2", { textContent: g.title() }));
     if (S.diff) { sh.append(h("h3", { className: "shh", textContent: t("gm_diff") }), G.diff(S.diff.cur, k => { ctx.closeSheet(); S.diff.pick(k); })); }
     if (S.options) S.options(sh);
-    const mute = h("input", { type: "checkbox", id: "g-snd" }); mute.checked = !SG.get("mute", false);
-    mute.onchange = () => { SG.set("mute", !mute.checked); if (mute.checked) sfx("good"); };
-    sh.append(h("div", { className: "optcard", style: "margin-top:14px" }, h("label", { className: "toggle", htmlFor: "g-snd" }, h("span", { textContent: "🔊 " + t("gm_sound") }), mute)));
+    sh.append(volumeRow(sndIcon));
     if (S.fresh) { const b = h("button", { type: "button", className: "btn primary full", style: "margin-top:16px", textContent: "✨ " + t("gm_new") }); b.onclick = () => { ctx.closeSheet(); S.fresh(); }; sh.append(b); }
   });
 };
