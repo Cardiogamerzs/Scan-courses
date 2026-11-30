@@ -759,3 +759,27 @@ html.bigtext .btn,html.bigtext .seg button{min-height:48px}
 .extbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
 .netbox{background:var(--surface);border:1px solid var(--line);border-left:5px solid #e67e22;border-radius:16px;padding:12px 14px;margin-top:10px}
 .netbox p{margin:4px 0 8px;font-size:14px;color:var(--muted)}
+
+/* Accueil : Ma journée à droite de Sovée, bouton Scanner en dessous */
+.hero.withDay{padding:10px 10px 10px 2px;align-items:stretch}
+.hero.withDay .pet{align-self:center}
+.hero.withDay .pet .mascot{width:96px;height:auto}
+.hero.withDay .dayCard{position:relative;z-index:1;flex:1;min-width:0;padding:10px 12px;gap:6px}
+.homescan{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:20px;padding:14px 16px;background:linear-gradient(135deg,#1f9d55,#0f766e);color:#fff;text-align:left;cursor:pointer;box-shadow:0 6px 16px rgba(15,118,110,.25);font-family:var(--f-body)}
+.homescan .hsico{font-size:30px;line-height:1}
+.homescan b{display:block;font:800 17px var(--f-display)}
+.homescan small{display:block;opacity:.85;font-size:12.5px}
+
+/* Options : ligne « Couleurs » et grille des couleurs */
+.colorrow{display:flex;align-items:center;gap:12px;width:100%;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:16px;padding:10px 12px;text-align:left;cursor:pointer;font-family:var(--f-body)}
+.colorrow .crico{font-size:24px}
+.colorrow div{flex:1;min-width:0}
+.colorrow b{display:block;font-size:15px}
+.colorrow small{display:block;color:var(--muted);font-size:12.5px}
+.colorrow .sw{flex:none;cursor:pointer}
+.colorrow .crgo{font-size:22px;color:var(--muted)}
+.swgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px}
+.swl{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;color:var(--fg);padding:2px;cursor:pointer;font-family:var(--f-body)}
+.swl .sw{width:44px;height:44px}
+.swl small{font-size:11.5px;line-height:1.2;text-align:center;color:var(--muted)}
+.swl[aria-pressed="true"] small{color:var(--fg);font-weight:800}

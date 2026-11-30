@@ -462,3 +462,11 @@ add("es", { ext_title: "Base completa sin conexión", ext_haveTitle: "Base compl
   ph_gallery: "Tomar las fotos de la galería", ph_shoot: "Foto del producto…", ph_prodOk: "Foto guardada, nombre propuesto: revísalo", ph_chips: "Textos leídos en el envase (toca para añadir al nombre):",
   ph_check: "Revisa la ficha", ph_carb: "Hidratos de carbono" });
 })();
+
+// Couleurs du fond : noms de vraies couleurs
+Object.assign(window.I18N.fr.themes, { white: "Blanc", l_gray: "Gris clair", sand: "Beige", l_brown: "Marron clair", l_red: "Rouge clair", peach: "Orange clair", lemon: "Jaune clair", mint: "Vert clair", l_teal: "Turquoise clair", sky: "Bleu clair", lavender: "Violet clair", rose: "Rose clair", v_red: "Rouge", v_orange: "Orange", v_yellow: "Jaune", v_green: "Vert", v_teal: "Turquoise", v_blue: "Bleu", v_violet: "Violet", v_pink: "Rose", v_black: "Noir", night: "Bleu nuit" });
+Object.assign(window.I18N.en.themes, { white: "White", l_gray: "Light grey", sand: "Beige", l_brown: "Light brown", l_red: "Light red", peach: "Light orange", lemon: "Light yellow", mint: "Light green", l_teal: "Light turquoise", sky: "Light blue", lavender: "Light purple", rose: "Light pink", v_red: "Red", v_orange: "Orange", v_yellow: "Yellow", v_green: "Green", v_teal: "Turquoise", v_blue: "Blue", v_violet: "Purple", v_pink: "Pink", v_black: "Black", night: "Midnight blue" });
+Object.assign(window.I18N.es.themes, { white: "Blanco", l_gray: "Gris claro", sand: "Beige", l_brown: "Marrón claro", l_red: "Rojo claro", peach: "Naranja claro", lemon: "Amarillo claro", mint: "Verde claro", l_teal: "Turquesa claro", sky: "Azul claro", lavender: "Violeta claro", rose: "Rosa claro", v_red: "Rojo", v_orange: "Naranja", v_yellow: "Amarillo", v_green: "Verde", v_teal: "Turquesa", v_blue: "Azul", v_violet: "Violeta", v_pink: "Rosa", v_black: "Negro", night: "Azul noche" });
+Object.assign(window.I18N.fr, { wp_light: "Couleurs claires", wp_vividC: "Couleurs vives" });
+Object.assign(window.I18N.en, { wp_light: "Light colours", wp_vividC: "Bright colours" });
+Object.assign(window.I18N.es, { wp_light: "Colores claros", wp_vividC: "Colores vivos" });

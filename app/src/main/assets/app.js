@@ -29,7 +29,11 @@ const THEMES = {
   sage:     { bg: "#e7eee2", surface: "#ffffff", fg: "#1b2418", muted: "#64705e", line: "#d3dfcc", dark: false },
   ocean:    { bg: "#0f2233", surface: "#17314a", fg: "#eef5fb", muted: "#93a9bd", line: "#24425e", dark: true },
   forest:   { bg: "#12241a", surface: "#1b3326", fg: "#eef6f0", muted: "#94ac9c", line: "#284634", dark: true },
-  plum:     { bg: "#221428", surface: "#311d39", fg: "#f6eef8", muted: "#b09cb8", line: "#432a4d", dark: true }
+  plum:     { bg: "#221428", surface: "#311d39", fg: "#f6eef8", muted: "#b09cb8", line: "#432a4d", dark: true },
+  l_red:    { bg: "#fde4e4", surface: "#ffffff", fg: "#2a1414", muted: "#7d5d5d", line: "#f3d0d0", dark: false },
+  l_teal:   { bg: "#dff3f1", surface: "#ffffff", fg: "#13262a", muted: "#5a7270", line: "#c9e6e2", dark: false },
+  l_gray:   { bg: "#eceef1", surface: "#ffffff", fg: "#1b1d26", muted: "#666a76", line: "#dcdfe4", dark: false },
+  l_brown:  { bg: "#efe4d8", surface: "#ffffff", fg: "#2a1f14", muted: "#7a6a58", line: "#e2d3c2", dark: false }
 };
 /* Fonds d'écran : dégradés et motifs (palette de base + image de fond) */
 const svgUrl = s => 'url("data:image/svg+xml,' + encodeURIComponent(s) + '")';
@@ -212,6 +216,19 @@ VIEWS.home = root => {
   ];
   for (const m of ctx.modules) { ICONS[m.key] = m.icon; tiles.push({ key: m.key, el: mk(m.key, m.color, m.title(), m.sub(), m.badge ? m.badge() : null), color: m.color }); }
   const extra = h("div", { className: "homeextra" }); for (const hk of ctx.homeHooks) { try { hk(extra); } catch (e) { console.error(e); } }
+  // « Ma journée » tout en haut, à droite de Sovée ; le bouton Scanner prend sa place d'avant
+  const day = extra.querySelector(".dayCard");
+  if (day) {
+    bubble.remove(); hero.classList.add("withDay"); hero.append(day);
+    pet.onclick = () => {
+      tipIdx++; const anim = ["hop", "wiggle", "spin", "squash"][tipIdx % 4];
+      pet.classList.remove("hop", "wiggle", "spin", "squash"); void pet.offsetWidth; pet.classList.add(anim);
+      toast(tips[tipIdx % tips.length]);
+    };
+  }
+  const scanBtn = h("button", { type: "button", className: "homescan" }, h("span", { className: "hsico", textContent: "📷" }), h("div", {}, h("b", { textContent: t("hw_scan") }), h("small", { textContent: t("modFood") })));
+  scanBtn.onclick = () => { if (ctx.scanBarcode) ctx.scanBarcode(c => ctx.openProduct(c), m => toast(m)); else go("food"); };
+  extra.append(scanBtn);
   let modsBlock;
   if (ctx.layoutHome) { try { modsBlock = ctx.layoutHome(tiles); } catch (e) { console.error(e); } }
   if (!modsBlock) { tiles.forEach(x => mods.append(x.el)); modsBlock = h("div", {}, h("h2", { className: "homeh", textContent: t("hello") }), mods); }
@@ -639,36 +656,39 @@ function storesSheet(done) {
   });
 }
 function themeName(n) { return n === "home" ? t("sameAsHome") : n === "photo" ? t("wp_photo") : (T().themes[n] || I18N.fr.themes[n] || ""); }
+// Couleurs du fond : une seule ligne « Couleurs », la liste s'ouvre au toucher. Que de vraies couleurs, claires et vives.
+const COLOR_LIGHT = ["white", "l_gray", "sand", "l_brown", "l_red", "peach", "lemon", "mint", "l_teal", "sky", "lavender", "rose"];
+const COLOR_VIVID = ["v_red", "v_orange", "v_yellow", "v_green", "v_teal", "v_blue", "v_violet", "v_pink", "v_black", "night"];
+function themeBg(n) { return n === "auto" ? "linear-gradient(135deg,#f3f1ee 50%,#14161f 50%)" : n === "photo" ? "url(" + lsGet(PHOTO_KEY, "") + ") center/cover" : n === "home" ? "repeating-linear-gradient(45deg," + resolveTheme(settings.theme).bg + " 0 6px,#ffffff 6px 12px)" : THEMES[n] ? THEMES[n].bg : WALLS[n] ? WALLS[n].wall : "#ccc"; }
 function themePicker(title, current, onPick, withHome) {
-  const card = h("div", { className: "optcard" }, h("h3", { textContent: title }));
-  const label = h("p", { className: "sub", style: "margin:10px 0 0", textContent: themeName(current) });
-  const swatch = (n, bg) => {
-    const b = h("button", { type: "button", className: "sw" });
-    b.style.background = bg; b.style.backgroundSize = /^v?p_/.test(n) ? "" : "cover";
-    b.setAttribute("aria-label", themeName(n)); b.title = themeName(n);
-    b.setAttribute("aria-pressed", String(current === n)); b.onclick = () => onPick(n);
-    return b;
-  };
-  const group = (name, list) => { const sw = h("div", { className: "colors" }); list.forEach(([n, bg]) => sw.append(swatch(n, bg))); card.append(h("p", { className: "wpgroup", textContent: name }), sw); };
-  const solids = THEME_ORDER.map(n => [n, n === "auto" ? "linear-gradient(135deg,#f3f1ee 50%,#14161f 50%)" : THEMES[n].bg]);
-  if (withHome) solids.unshift(["home", "repeating-linear-gradient(45deg," + resolveTheme(settings.theme).bg + " 0 6px,var(--surface) 6px 12px)"]);
-  group(t("wp_colors"), solids);
-  group(t("wp_gradients"), WALL_ORDER.filter(n => n.startsWith("g_")).map(n => [n, WALLS[n].wall]));
-  group(t("wp_vivid"), WALL_ORDER.filter(n => n.startsWith("v_")).map(n => [n, WALLS[n].wall]));
-  group(t("wp_patterns"), WALL_ORDER.filter(n => n.startsWith("p_")).map(n => [n, WALLS[n].wall]));
-  group(t("wp_vpatterns"), WALL_ORDER.filter(n => n.startsWith("vp_")).map(n => [n, WALLS[n].wall]));
-  // Ma photo (galerie du téléphone)
-  const img = lsGet(PHOTO_KEY, null);
-  const row = h("div", { className: "colors", style: "align-items:center" });
-  if (img) row.append(swatch("photo", "url(" + img + ") center/cover"));
-  const pick = h("button", { type: "button", className: "btn", textContent: "🖼️ " + t(img ? "wp_change" : "wp_choose") });
-  pick.onclick = () => pickGallery(async file => {
-    try { const r = await shrinkWall(file); lsSet(PHOTO_KEY, r.data); if (lsGet(PHOTO_KEY, null) !== r.data) throw new Error("quota"); settings.photoDark = r.dark; saveSettings(); onPick("photo"); }
-    catch (e) { toast(t("wp_fail")); }
+  const cur = h("span", { className: "sw" }); cur.style.background = themeBg(current); cur.style.backgroundSize = /^v?p_/.test(current) ? "" : "cover";
+  const open = h("button", { type: "button", className: "colorrow" }, h("span", { className: "crico", textContent: "🎨" }), h("div", {}, h("b", { textContent: t("wp_colors") }), h("small", { textContent: themeName(current) })), cur, h("span", { className: "crgo", textContent: "›" }));
+  open.onclick = () => openSheet(sh => {
+    const pickIt = n => { closeSheet(); onPick(n); };
+    sh.append(h("h2", { textContent: "🎨 " + title }));
+    const swatch = n => {
+      const b = h("button", { type: "button", className: "swl" });
+      const sw = h("span", { className: "sw" }); sw.style.background = themeBg(n); sw.style.backgroundSize = "cover";
+      b.setAttribute("aria-pressed", String(current === n)); sw.setAttribute("aria-pressed", String(current === n));
+      b.append(sw, h("small", { textContent: themeName(n) })); b.onclick = () => pickIt(n);
+      return b;
+    };
+    const group = (name, list) => { const g = h("div", { className: "colors swgrid" }); list.forEach(n => g.append(swatch(n))); sh.append(h("p", { className: "wpgroup", textContent: name }), g); };
+    group(t("wp_light"), (withHome ? ["home"] : []).concat(["auto"], COLOR_LIGHT));
+    group(t("wp_vividC"), COLOR_VIVID);
+    // Ma photo (galerie du téléphone)
+    const img = lsGet(PHOTO_KEY, null);
+    const row = h("div", { className: "colors", style: "align-items:center" });
+    if (img) row.append(swatch("photo"));
+    const pick = h("button", { type: "button", className: "btn", textContent: "🖼️ " + t(img ? "wp_change" : "wp_choose") });
+    pick.onclick = () => pickGallery(async file => {
+      try { const r = await shrinkWall(file); lsSet(PHOTO_KEY, r.data); if (lsGet(PHOTO_KEY, null) !== r.data) throw new Error("quota"); settings.photoDark = r.dark; saveSettings(); pickIt("photo"); }
+      catch (e) { toast(t("wp_fail")); }
+    });
+    row.append(pick);
+    sh.append(h("p", { className: "wpgroup", textContent: t("wp_photoGroup") }), row);
   });
-  row.append(pick);
-  card.append(h("p", { className: "wpgroup", textContent: t("wp_photoGroup") }), row, label);
-  return card;
+  return h("div", { className: "optcard" }, h("h3", { textContent: title }), open);
 }
 // Réduit la photo (1080 px de large max) et mesure si elle est plutôt claire ou sombre
 function shrinkWall(file) {

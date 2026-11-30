@@ -234,26 +234,43 @@ function additivesSub(p) {
   return { s: Math.max(0, 1 - high * 0.6 - mod * 0.2 - low * 0.05), high, mod, low };
 }
 const NOVA = { 1: 1, 2: 0.85, 3: 0.6, 4: 0.25 };
-const DEFAULT_WEIGHTS = { nutrition: 3, additives: 2, processing: 1, environment: 1, organic: 1 };
+// Profil du scan : 3 critères. « Santé » regroupe qualité nutritionnelle, additifs et ultra-transformation.
+// Par défaut tout est « Très important » (3/3).
+const DEFAULT_WEIGHTS = { health: 3, environment: 3, organic: 3 };
 const PRESETS = {
-  balanced: { nutrition: 3, additives: 2, processing: 1, environment: 1, organic: 1 },
-  health: { nutrition: 3, additives: 3, processing: 2, environment: 0, organic: 0 },
-  planet: { nutrition: 2, additives: 2, processing: 1, environment: 3, organic: 2 },
-  natural: { nutrition: 2, additives: 3, processing: 3, environment: 1, organic: 2 }
+  balanced: { health: 3, environment: 3, organic: 3 },
+  health: { health: 3, environment: 0, organic: 0 },
+  planet: { health: 2, environment: 3, organic: 3 },
+  natural: { health: 3, environment: 1, organic: 3 }
 };
+// Poids internes du critère Santé (la nutrition compte le plus, puis les additifs, puis la transformation)
+const HEALTH_PARTS = { nutrition: 3, additives: 2, processing: 1 };
+// Anciens réglages (5 critères) → nouveau profil à 3 critères
+function normWeights(w) {
+  if (!w) return DEFAULT_WEIGHTS;
+  if (w.health != null) return w;
+  return { health: Math.max(w.nutrition || 0, w.additives || 0, w.processing || 0), environment: w.environment || 0, organic: w.organic || 0 };
+}
 function isOrganic(p) { return (p.lab || []).some(l => /organic|bio\b|en:eu-organic|ab-agriculture-biologique/.test(l)); }
+function healthSub(p) {
+  const sub = [];
+  const nut = nutritionSub(p); if (nut != null) sub.push(["nutrition", nut, HEALTH_PARTS.nutrition]);
+  const ad = additivesSub(p); if (p.add || p.ing) sub.push(["additives", ad.s, HEALTH_PARTS.additives]);
+  if (NOVA[p.nova]) sub.push(["processing", NOVA[p.nova], HEALTH_PARTS.processing]);
+  const s = sub.length ? sub.reduce((a, x) => a + x[1] * x[2], 0) / sub.reduce((a, x) => a + x[2], 0) : null;
+  return { s, sub, nut, ad };
+}
 function scoreFood(p, w) {
-  w = w || DEFAULT_WEIGHTS;
+  w = normWeights(w);
   const parts = [];
-  const nut = nutritionSub(p); if (nut != null && w.nutrition) parts.push(["nutrition", nut, w.nutrition]);
-  const ad = additivesSub(p); if (w.additives && (p.add || p.ing)) parts.push(["additives", ad.s, w.additives]);
-  if (w.processing && NOVA[p.nova]) parts.push(["processing", NOVA[p.nova], w.processing]);
+  const hs = healthSub(p), nut = hs.nut, ad = hs.ad;
+  if (w.health && hs.s != null) parts.push(["health", hs.s, w.health, hs.sub]);
   const eco = p.eco && GRADE[p.eco]; if (w.environment && eco != null) parts.push(["environment", eco, w.environment]);
   if (w.organic) parts.push(["organic", isOrganic(p) ? 1 : 0, w.organic]);
   if (!parts.length || nut == null) return { score: null, parts };
   let score = Math.round(100 * parts.reduce((s, x) => s + x[1] * x[2], 0) / parts.reduce((s, x) => s + x[2], 0));
-  // Un additif à risque élevé plafonne la note à 49 (si les additifs comptent pour l'utilisateur)
-  if (w.additives && ad.high) score = Math.min(score, 49);
+  // Un additif à risque élevé plafonne la note à 49 (si la santé compte pour l'utilisateur)
+  if (w.health && ad.high) score = Math.min(score, 49);
   const health = healthAdjust(p);
   if (health.length) score = Math.max(0, Math.min(score, ...health.filter(x => x.cap != null).map(x => x.cap), 100) - health.reduce((s, x) => s + (x.pen || 0), 0));
   return { score, parts, health };
@@ -371,5 +388,5 @@ function scoreCosmetic(p) {
 }
 
 root.FoodRules = { scorePet, setHealth, healthAdjust, ADDITIVES, NUTRI_LIMITS, isDrink, level, kcalLevel, protLevel, fibLevel, additivesOf, pregnancy, baby, DIETS, dietChecks, allergensOf, allergensInText,
-  scoreFood, scoreClass, DEFAULT_WEIGHTS, PRESETS, isOrganic, nutritionSub, additivesSub, scoreCosmetic, cosmeticIngredients };
+  scoreFood, scoreClass, DEFAULT_WEIGHTS, PRESETS, normWeights, healthSub, isOrganic, nutritionSub, additivesSub, scoreCosmetic, cosmeticIngredients };
 })(typeof window !== "undefined" ? window : globalThis);
