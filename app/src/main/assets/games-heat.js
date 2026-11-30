@@ -10,7 +10,7 @@ SG.text({
   ht_say: [["Brrr, je gèle 🥶", "Aucun rapport, je grelotte…", "Glacial ! Mets-moi une écharpe 🧣"], ["Il fait frais par ici ❄️", "C'est encore loin…", "Un peu froid tout ça"], ["Ça se réchauffe 🌡️", "Tu te rapproches !", "Tiède, continue !"], ["Je transpire ! 🔥", "Très chaud, tu y es presque 🥵", "Brûlant !"]],
   ht_unknown: "Ce mot n'est pas dans mon dictionnaire 🤔 Vérifie l'orthographe.", ht_dup: "Tu l'as déjà proposé 😉", ht_win: (w, n) => "Bravo ! Le mot était « " + w + " », trouvé en " + n + " essais 💧",
   ht_hint: "Indice", ht_hintSay: x => "Ça a un rapport avec : « " + x + " » 💡", ht_noHint: "Plus d'indice pour ce mot !", ht_give: "Abandonner", ht_gave: w => "Le mot était « " + w + " ». On passe au suivant ?",
-  ht_tries: n => n + (n > 1 ? " essais" : " essai"), ht_best: "Meilleur", ht_map: "Le chemin de la soif", ht_mapBtn: "Carte des niveaux", ht_fr: "", ht_loading: "Sovée ouvre son dictionnaire…", ht_fail: "Le dictionnaire n'a pas pu s'ouvrir 😕"
+  ht_tries: n => n + (n > 1 ? " essais" : " essai"), ht_best: "Meilleur", ht_found: n => n + (n > 1 ? " mots trouvés" : " mot trouvé"), ht_lib: n => "Bibliothèque de " + n + " mots", ht_nextW: "Mot suivant", ht_newW: "Nouveau mot", ht_fr: "", ht_loading: "Sovée ouvre son dictionnaire…", ht_fail: "Le dictionnaire n'a pas pu s'ouvrir 😕"
 }, {
   ht_title: "Chaud'mot", ht_sub: "The closer you get, the hotter Sovée feels", ht_ph: "Type a French word…", ht_go: "Guess",
   ht_help: "Find the mystery word (in French)! The closer you get, the hotter I feel 🥵 When you find it, I drink my water bottle 💧",
@@ -18,16 +18,25 @@ SG.text({
   ht_say: [["Brrr, I'm freezing 🥶", "Nothing to do with it…", "Freezing! Get me a scarf 🧣"], ["Chilly around here ❄️", "Still far away…", "A bit cold"], ["Warming up 🌡️", "Getting closer!", "Warm, keep going!"], ["I'm sweating! 🔥", "Very hot, almost there 🥵", "Burning!"]],
   ht_unknown: "I don't know that word 🤔 Try a more common one.", ht_dup: "Already tried 😉", ht_win: (w, n) => "Well done! The word was “" + w + "”, found in " + n + " tries 💧",
   ht_hint: "Hint", ht_hintSay: x => "It's related to: “" + x + "” 💡", ht_noHint: "No more hints for this word!", ht_give: "Give up", ht_gave: w => "The word was “" + w + "”. Next one?",
-  ht_tries: n => n + (n > 1 ? " tries" : " try"), ht_best: "Best", ht_map: "The thirsty path", ht_mapBtn: "Level map", ht_fr: "Words are in French for now.", ht_loading: "Sovée is opening his dictionary…", ht_fail: "The dictionary couldn't be opened 😕"
+  ht_tries: n => n + (n > 1 ? " tries" : " try"), ht_best: "Best", ht_found: n => n + (n > 1 ? " words found" : " word found"), ht_lib: n => "Library of " + n + " words", ht_nextW: "Next word", ht_newW: "New word", ht_fr: "Words are in French for now.", ht_loading: "Sovée is opening his dictionary…", ht_fail: "The dictionary couldn't be opened 😕"
 });
 const H = () => window.SoveeHeat;
 const LIST = () => H() ? H().mystery() : [];
-const maxL = () => LIST().length || 200;
-const unlocked = () => Math.min(maxL(), SG.get("heat:lvl", 1));
+const maxL = () => LIST().length || 5000;
+// Bibliothèque de mots : on tire un mot pas encore trouvé, d'abord parmi les plus courants
+const found = () => SG.get("heat:found", []);
+function pickNext() {
+  const N = LIST().length; if (!N) return 1;
+  let F = found(); if (F.length >= N) { F = []; SG.set("heat:found", F); }
+  const seen = new Set(F), win = Math.min(N, F.length + 300), cand = [];
+  for (let i = 1; i <= win; i++) if (!seen.has(i)) cand.push(i);
+  if (!cand.length) for (let i = 1; i <= N; i++) if (!seen.has(i)) cand.push(i);
+  return cand[Math.floor(Math.random() * cand.length)];
+}
 const deg = s => s >= 100 ? 100 : Math.round(-30 + s * 1.25);
 let g = null;
 const save = () => SG.set("heat:game", g);
-const fresh = n => { g = { v: 2, lvl: n, guesses: [], hints: 0, won: false, gave: false }; save(); };
+const fresh = n => { g = { v: 3, lvl: n || pickNext(), guesses: [], hints: 0, won: false, gave: false }; save(); };
 
 // Sovée selon la température : bleu et gelé, frileux, normal, rouge et en sueur, ou en train de boire
 function heatSovee(art, tr, size) {
@@ -42,7 +51,7 @@ function heatSovee(art, tr, size) {
 
 SG.add({
   key: "heat", color: "linear-gradient(135deg,#4dabf7,#ff922b 60%,#e8333a)", title: () => SG.t("ht_title"), sub: () => SG.t("ht_sub"),
-  info: () => SG.t("gm_level", unlocked()),
+  info: () => found().length ? "🏆 " + SG.t("ht_found", found().length) : "",
   render(S, G) {
     const { h, t, art, sfx } = G;
     if (!H()) return;
@@ -53,7 +62,7 @@ SG.add({
       return;
     }
     if (!g) g = SG.get("heat:game", null);
-    if (!g || g.v !== 2 || !g.lvl || g.lvl > maxL()) fresh(unlocked());
+    if (!g || g.v !== 3 || !g.lvl || g.lvl > maxL()) fresh();
     const mystery = () => LIST()[g.lvl - 1];
     const talk = S.talk;
     // En-tête : Sovée qui a chaud (ou froid), le niveau et le meilleur essai
@@ -79,10 +88,9 @@ SG.add({
       const b = best(), tr = g.won ? 4 : H().tier(b);
       hero.innerHTML = heatSovee(art, tr, 92);
       info.innerHTML = "";
-      info.append(h("span", { className: "gpill", textContent: "🗺️ " + t("gm_level", g.lvl) + "/" + maxL() }),
+      info.append(h("span", { className: "gpill", textContent: "🏆 " + t("ht_found", found().length) }),
         h("div", { className: "htbig t" + tr, textContent: (g.guesses.length ? deg(g.won ? 100 : b) + "°" : "?") }),
         h("small", { textContent: t("ht_best") + " : " + t("ht_icons")[tr] + " " + t("ht_tiers")[tr] + " · " + t("ht_tries", g.guesses.length) }));
-      info.firstChild.onclick = () => openMap(g.lvl, g.lvl, false);
       last.innerHTML = ""; list.innerHTML = "";
       const lastG = newW ? g.guesses.find(x => x.w === newW) : null;
       if (lastG) last.append(row(lastG, true));
@@ -107,17 +115,12 @@ SG.add({
       g.won = true; save(); draw(mystery());
       SG.win("heat"); sfx("win");
       const n = g.guesses.length, st = Math.max(1, (n <= 8 ? 3 : n <= 20 ? 2 : 1) - g.hints);
-      const nextLv = Math.min(maxL(), g.lvl + 1);
-      SG.set("heat:lvl", Math.max(SG.get("heat:lvl", 1), nextLv));
-      const AS = SG.get("heat:stars", {}); AS[g.lvl] = Math.max(AS[g.lvl] || 0, st); SG.set("heat:stars", AS);
+      const F = found(); if (!F.includes(g.lvl)) { F.push(g.lvl); SG.set("heat:found", F); }
       talk.say(t("ht_win", H().pretty(mystery()), n) + " " + "⭐".repeat(st), "cheer", "thumb");
       hero.classList.add("drink"); G.confetti(S.scr);
-      setTimeout(() => openMap(g.lvl, nextLv, true), 2600);
-    }
-    function openMap(from, to, jumped) {
-      G.levelMap({ scr: S.scr, max: maxL(), unlocked: unlocked(), stars: SG.get("heat:stars", {}), from, to, jumped, theme: "sun",
-        title: t("ht_map"), deco: ["🌞", "🔥", "❄️", "🧊", "🏖️", "🌵", "⛄", "🌡️", "🍉", "🥤", "🌴", "☃️"],
-        onPlay: k => { fresh(k); G.rerender(); }, onClose: () => { if (g.won || g.gave) { fresh(to); G.rerender(); } } });
+      // Pas de niveaux : un nouveau mot de la bibliothèque arrive tout seul
+      setTimeout(() => G.finish({ won: true, title: "🎯 " + H().pretty(mystery()), text: t("ht_win", H().pretty(mystery()), n) + " " + "⭐".repeat(st), auto: 2600,
+        art: heatSovee(art, 4, 96), again: () => { fresh(); G.rerender(); } }), 1600);
     }
     const hint = G.btn("💡 " + t("ht_hint"), () => {
       if (g.won) return;
@@ -129,17 +132,15 @@ SG.add({
     const give = G.btn("🏳️ " + t("ht_give"), () => {
       if (g.won || g.gave) return;
       g.gave = true; save(); sfx("lose");
-      const nextLv = Math.min(maxL(), g.lvl + 1); SG.set("heat:lvl", Math.max(SG.get("heat:lvl", 1), nextLv));
       talk.say(t("ht_gave", H().pretty(mystery())), "sad", "down");
-      setTimeout(() => openMap(g.lvl, nextLv, true), 2200);
+      setTimeout(() => G.finish({ won: false, title: "🏳️ " + H().pretty(mystery()), text: t("ht_gave", H().pretty(mystery())), againLabel: t("ht_nextW"),
+        art: heatSovee(art, 0, 96), again: () => { fresh(); G.rerender(); } }), 900);
     });
     S.options = sh => {
-      const mb = h("button", { type: "button", className: "btn full", style: "margin-top:12px", textContent: "🗺️ " + t("ht_mapBtn") });
-      mb.onclick = () => { document.querySelector("#layer").textContent = ""; openMap(g.lvl, g.lvl, false); };
-      sh.append(mb);
+      sh.append(h("p", { className: "sub", textContent: "📚 " + t("ht_lib", maxL()) + " · 🏆 " + t("ht_found", found().length) }));
       if (t("ht_fr")) sh.append(h("p", { className: "sub", textContent: t("ht_fr") }));
     };
-    S.fresh = () => { fresh(g.lvl); G.rerender(); };
+    S.fresh = () => { fresh(); G.rerender(); };
     S.main.append(top, form, last, list);
     S.bar.append(hint, give);
     draw();
