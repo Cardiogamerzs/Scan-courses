@@ -1,0 +1,25 @@
+name: Modèle Scan d'assiette
+
+on:
+  push:
+    branches: [claude/project-thread-0ttp12]
+    paths: ["tools/food-model/fetch.sh"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/food-model/fetch.sh
+      - name: Enregistrer le modèle
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add app/src/main/assets/ml/food.tflite tools/food-model/labels.txt
+          git commit -m "Scan d'assiette : modèle de reconnaissance des plats téléchargé" || exit 0
+          git push
