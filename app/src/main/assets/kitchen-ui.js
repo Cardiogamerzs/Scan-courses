@@ -363,7 +363,8 @@ let meals = lsGet(MEALS_KEY, []);
 function saveMeals() { lsSet(MEALS_KEY, meals.slice(0, 200)); }
 let draft = null, pGroup = "all", pQuery = "";
 function newDraft() { const hr = new Date().getHours(); return { id: "m" + Date.now().toString(36), t: Date.now(), photo: null, items: [], type: hr < 10 ? "breakfast" : hr < 15 ? "lunch" : hr < 18 ? "snack" : "dinner" }; }
-function totals(items) { const s = { kcal: 0, p: 0, g: 0, l: 0 }; items.forEach(x => { const f = K.PLATE[x.i]; if (!f) return; s.kcal += f[2] * x.g / 100; s.p += f[3] * x.g / 100; s.g += f[4] * x.g / 100; s.l += f[5] * x.g / 100; }); for (const k in s) s[k] = Math.round(s[k]); return s; }
+const foodOf = x => x.c || K.PLATE[x.i];
+function totals(items) { const s = { kcal: 0, p: 0, g: 0, l: 0 }; items.forEach(x => { const f = foodOf(x); if (!f) return; s.kcal += f[2] * x.g / 100; s.p += f[3] * x.g / 100; s.g += f[4] * x.g / 100; s.l += f[5] * x.g / 100; }); for (const k in s) s[k] = Math.round(s[k]); return s; }
 function photoSrc(ref) { return !ref ? "" : ref.startsWith("data:") ? ref : "/docs/" + ref; }
 VIEWS.plate = root => {
   const wrap = h("div", { className: "wrap" });
@@ -376,7 +377,7 @@ VIEWS.plate = root => {
   big.append(h("b", { textContent: t("k_photoBtn") }), h("span", { textContent: t("k_photoSub") }));
   big.onclick = () => takePlatePhoto();
   const gal = h("button", { type: "button", className: "btn", textContent: "🖼️ " + t("k_fromGallery") });
-  gal.onclick = () => ctx.pickPhoto(async f => { draft = newDraft(); draft.photo = await shrinkPhoto(f); go("plate"); });
+  gal.onclick = () => ctx.pickPhoto(async f => { draft = newDraft(); draft.photo = await shrinkPhoto(f); go("plate"); scanPlate(draft); });
   const noPhoto = h("button", { type: "button", className: "btn", textContent: "✍️ " + t("k_noPhoto") });
   noPhoto.onclick = () => { draft = newDraft(); go("plate"); };
   wrap.append(big, h("div", { className: "row" }, gal, noPhoto), h("p", { className: "notice", textContent: t("k_plateHonest") }));
@@ -395,7 +396,7 @@ VIEWS.plate = root => {
     const list = h("div", { className: "plist" });
     ms.forEach(m => {
       const th = h("div", { className: "pimg" }); if (m.photo) th.style.backgroundImage = "url('" + photoSrc(m.photo) + "')"; else th.textContent = "🍽️";
-      const b = h("button", { type: "button", className: "prow" }, th, h("div", { className: "pmeta" }, h("b", { textContent: t("k_meal_" + m.type) + " · " + totals(m.items).kcal + " kcal" }), h("small", { textContent: m.items.map(x => (K.PLATE[x.i] || [""])[0]).join(", ") || "—" })));
+      const b = h("button", { type: "button", className: "prow" }, th, h("div", { className: "pmeta" }, h("b", { textContent: t("k_meal_" + m.type) + " · " + totals(m.items).kcal + " kcal" }), h("small", { textContent: m.items.map(x => (foodOf(x) || [""])[0]).join(", ") || "—" })));
       b.onclick = () => { draft = JSON.parse(JSON.stringify(m)); draft.existing = true; go("plate"); };
       list.append(b);
     });
@@ -405,17 +406,135 @@ VIEWS.plate = root => {
 ctx.viewModule.plate = "plate";
 function takePlatePhoto() {
   if (NATIVE && NATIVE.takePhoto) {
-    window.onPhoto = name => { if (!name) { toast(t("k_photoFail")); return; } draft = newDraft(); draft.photo = name; go("plate"); };
+    window.onPhoto = name => { if (!name) { toast(t("k_photoFail")); return; } draft = newDraft(); draft.photo = name; go("plate"); scanPlate(draft); };
     NATIVE.takePhoto(); return;
   }
-  ctx.pickPhoto(async f => { draft = newDraft(); draft.photo = await shrinkPhoto(f); go("plate"); });
+  ctx.pickPhoto(async f => { draft = newDraft(); draft.photo = await shrinkPhoto(f); go("plate"); scanPlate(draft); });
 }
 function shrinkPhoto(file) {
-  return new Promise(res => { const img = new Image(); img.onload = () => { const s = Math.min(1, 520 / Math.max(img.width, img.height)); const c = document.createElement("canvas"); c.width = img.width * s; c.height = img.height * s; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", .72)); URL.revokeObjectURL(img.src); }; img.onerror = () => res(null); img.src = URL.createObjectURL(file); });
+  return new Promise(res => { const img = new Image(); img.onload = () => { const s = Math.min(1, 900 / Math.max(img.width, img.height)); const c = document.createElement("canvas"); c.width = img.width * s; c.height = img.height * s; c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", .72)); URL.revokeObjectURL(img.src); }; img.onerror = () => res(null); img.src = URL.createObjectURL(file); });
+}
+/* ---------- Scan d'assiette : reconnaissance des aliments sur la photo ----------
+   1) Analyse précise par l'IA Gemini si l'utilisateur a mis sa clé (Options du module) ;
+   2) sinon (ou si l'IA échoue) : modèle de reconnaissance des plats sur le téléphone, sans connexion. */
+const PV = window.PlateVision;
+const canSee = () => !!(NATIVE && NATIVE.recognizeFood && PV);
+const aiKey = () => (S.aiKey || "").trim();
+let scanSeq = 0, modelPct = null;
+function scanPlate(d, opts = {}) {
+  if (!d || !d.photo) return;
+  const useAi = !opts.local && aiKey() && NATIVE && NATIVE.plateAi;
+  if (!useAi && !canSee()) { d.scan = { st: "nonative" }; ctx.render(); return; }
+  if (!useAi && !NATIVE.foodModelReady()) { d.scan = { st: "nomodel" }; ctx.render(); return; }
+  const id = "pv" + (++scanSeq);
+  d.scan = { st: "run", ai: !!useAi, id };
+  ctx.render();
+  const finish = (items, extra) => {
+    if (draft !== d || !d.scan || d.scan.id !== id) return; // l'utilisateur est passé à autre chose
+    // on remplace les aliments ajoutés automatiquement par une analyse précédente, on garde ceux ajoutés à la main
+    d.items = d.items.filter(x => !x.ai).concat(items);
+    d.scan = Object.assign({ st: "done", n: items.length }, extra);
+    ctx.render();
+    if (items.length) toast("🍽️ " + Math.round(totals(d.items).kcal) + " kcal");
+  };
+  if (useAi) {
+    window.onPlateAi = (rid, code, body) => {
+      if (rid !== id) return;
+      const res = parseAi(code, body);
+      if (res.items) { finish(res.items, { ai: true, title: res.title, note: res.note }); return; }
+      // une seule nouvelle tentative avec l'autre modèle, puis bascule sur le téléphone
+      if (res.retry && !opts.alt) { scanPlate(d, Object.assign({}, opts, { alt: true })); return; }
+      if (canSee() && NATIVE.foodModelReady()) { scanPlate(d, { local: true, aiErr: res.err }); return; }
+      d.scan = { st: "fail", msg: t("pv_aiFail", res.err) }; ctx.render();
+    };
+    try { NATIVE.plateAi(id, d.photo, opts.alt ? "gemini-2.5-flash" : "gemini-flash-latest", aiKey(), t("pv_aiPrompt")); }
+    catch (e) { d.scan = { st: "fail", msg: t("pv_fail") }; ctx.render(); }
+    return;
+  }
+  window.onFoodSeen = (rid, res, err) => {
+    if (rid !== id) return;
+    if (err === "nomodel") { d.scan = { st: "nomodel" }; ctx.render(); return; }
+    if (err || !res) { if (draft === d) { d.scan = { st: "fail", msg: t("pv_fail") }; ctx.render(); } return; }
+    const g = PV.guessPlate(res, K.PLATE);
+    const items = g.items.map(x => ({ i: x.i, g: x.g, ai: x.ai }));
+    const maybe = g.raw.filter(([l, c]) => c >= 0.08 && PV.plateIndexFor(l, K.PLATE) < 0).slice(0, 3).map(([l]) => l);
+    finish(items, { maybe, aiErr: opts.aiErr });
+  };
+  try { NATIVE.recognizeFood(id, d.photo); } catch (e) { d.scan = { st: "fail", msg: t("pv_fail") }; ctx.render(); }
+}
+// Réponse de Gemini → aliments de l'assiette
+function parseAi(code, body) {
+  if (code === 0) return { err: "réseau" };
+  if (code === 400 || code === 401 || code === 403) return { err: "clé refusée (" + code + ")" };
+  if (code === 404) return { err: "modèle", retry: true };
+  if (code === 429) return { err: "quota du jour atteint", retry: true };
+  if (code < 200 || code > 299) return { err: "HTTP " + code, retry: code >= 500 };
+  try {
+    const r = JSON.parse(body);
+    let txt = (((r.candidates || [])[0] || {}).content || {}).parts || [];
+    txt = txt.map(p => p.text || "").join("").replace(/^```(json)?|```$/g, "").trim();
+    const j = JSON.parse(txt);
+    const groups = new Set(K.PLATE_GROUPS.map(x => x[0]));
+    const num = v => Math.max(0, +String(v ?? 0).replace(",", ".") || 0);
+    const items = (j.aliments || []).filter(a => a && a.nom && num(a.grammes) > 0).slice(0, 12).map(a => {
+      const gr = Math.round(num(a.grammes));
+      const n = String(a.nom).trim().slice(0, 60);
+      // aliment déjà connu de la base : ses valeurs de référence ; sinon les valeurs estimées par l'IA
+      const known = K.PLATE.findIndex(f => norm(f[0]) === norm(n));
+      if (known >= 0) return { i: known, g: gr, ai: "ia" };
+      const grp = groups.has(a.groupe) ? a.groupe : "plat";
+      const c = [n.charAt(0).toUpperCase() + n.slice(1), grp, Math.round(num(a.kcal_100g)), num(a.proteines_100g), num(a.glucides_100g), num(a.lipides_100g),
+        [Math.max(5, Math.round(gr * 0.6 / 5) * 5), gr, Math.round(gr * 1.5 / 5) * 5]];
+      return { i: -1, c, g: gr, ai: "ia" };
+    });
+    return { items, title: j.plat ? String(j.plat).slice(0, 80) : "", note: j.remarque ? String(j.remarque).slice(0, 240) : "" };
+  } catch (e) { return { err: "réponse illisible", retry: true }; }
+}
+// Téléchargement unique du modèle du téléphone
+function downloadModel(after) {
+  if (modelPct !== null) return;
+  modelPct = 0; ctx.render();
+  window.onFoodModel = (pct, err) => {
+    if (err) { modelPct = null; toast(t("pv_dlFail", err)); ctx.render(); return; }
+    if (pct >= 100) { modelPct = null; ctx.render(); if (after) after(); return; }
+    modelPct = pct; const el = document.getElementById("pv-dl"); if (el) el.textContent = t("pv_downloading", pct);
+  };
+  NATIVE.downloadFoodModel();
+}
+function scanCard(d) {
+  const sc = d.scan || {};
+  const box = h("div", { className: "optcard pvcard" });
+  const st = sc.st;
+  if (st === "run") box.append(h("p", { className: "pvrun", textContent: sc.ai ? t("pv_lookingAi") : t("pv_looking") }));
+  else if (st === "nonative") box.append(h("p", { className: "sub", textContent: t("pv_noNative") }));
+  else if (st === "nomodel") {
+    box.append(h("p", { className: "sub", textContent: t("pv_needModel") }));
+    const b = h("button", { type: "button", className: "btn primary full", id: "pv-dl", textContent: modelPct !== null ? t("pv_downloading", modelPct) : t("pv_download") });
+    b.disabled = modelPct !== null;
+    b.onclick = () => downloadModel(() => { if (draft === d) scanPlate(d, { local: true }); });
+    box.append(b);
+  } else if (st === "fail") box.append(h("p", { className: "sub", textContent: sc.msg }));
+  else if (st === "done") {
+    if (sc.aiErr) box.append(h("p", { className: "tip warn", style: "text-align:left;margin:0 0 6px", textContent: t("pv_aiFail", sc.aiErr) }));
+    if (sc.n) {
+      box.append(h("h3", { textContent: (sc.ai ? t("pv_foundAi") : t("pv_found")) + (sc.title ? " : " + sc.title : "") }));
+      box.append(h("p", { className: "sub", textContent: d.items.filter(x => x.ai).map(x => (foodOf(x) || [""])[0] + " (" + x.g + " g)").join(", ") }));
+      if (sc.note) box.append(h("p", { className: "sub", textContent: "💬 " + sc.note }));
+    } else box.append(h("p", { className: "sub", textContent: t("pv_none") }));
+    if (sc.maybe && sc.maybe.length) box.append(h("p", { className: "tip", style: "text-align:left", textContent: t("pv_maybe") + " " + sc.maybe.join(", ") }));
+  }
+  if (st && st !== "run" && st !== "nomodel" && st !== "nonative") {
+    const row = h("div", { className: "row" });
+    if (canSee()) { const r = h("button", { type: "button", className: "btn", textContent: t("pv_retry") }); r.onclick = () => scanPlate(d, { local: !sc.ai }); row.append(r); }
+    if (aiKey() && !sc.ai) { const a = h("button", { type: "button", className: "btn", textContent: t("pv_precise") }); a.onclick = () => scanPlate(d); row.append(a); }
+    if (row.childNodes.length) box.append(row);
+  }
+  return box;
 }
 function plateEditor(wrap) {
   const d = draft;
   if (d.photo) wrap.append(h("img", { className: "platephoto", src: photoSrc(d.photo), alt: "" }));
+  if (d.photo && !d.existing) wrap.append(scanCard(d));
   const sel = h("select", { id: "m-type" });
   ["breakfast", "lunch", "snack", "dinner"].forEach(k => sel.append(h("option", { value: k, textContent: t("k_meal_" + k) })));
   sel.value = d.type; sel.onchange = () => { d.type = sel.value; };
@@ -433,13 +552,13 @@ function plateEditor(wrap) {
   if (!d.items.length) wrap.append(h("p", { className: "sub", textContent: t("k_addFoods") }));
   const list = h("div", { className: "nlist" });
   d.items.forEach((x, idx) => {
-    const f = K.PLATE[x.i]; if (!f) return;
+    const f = foodOf(x); if (!f) return;
     const sizes = h("div", { className: "sizes" });
     [0, 1, 2].forEach(si => { const b = h("button", { type: "button", textContent: t("k_size" + si) }); b.setAttribute("aria-pressed", String(x.g === f[6][si])); b.onclick = () => { x.g = f[6][si]; ctx.render(); }; sizes.append(b); });
     const m = h("button", { type: "button", className: "iconbtn", textContent: "−" }), p = h("button", { type: "button", className: "iconbtn", textContent: "+" });
     m.onclick = () => { x.g = Math.max(5, x.g - (x.g > 100 ? 25 : 10)); ctx.render(); }; p.onclick = () => { x.g += x.g >= 100 ? 25 : 10; ctx.render(); };
     const del = h("button", { type: "button", className: "iconbtn", textContent: "✕", ariaLabel: t("k_remove") }); del.onclick = () => { d.items.splice(idx, 1); ctx.render(); };
-    list.append(h("div", { className: "pitem" }, h("div", { className: "pihead" }, h("div", { className: "nmeta" }, h("b", { textContent: f[0] }), h("small", { textContent: Math.round(f[2] * x.g / 100) + " kcal" })), del),
+    list.append(h("div", { className: "pitem" }, h("div", { className: "pihead" }, h("div", { className: "nmeta" }, h("b", { textContent: f[0] }), h("small", { textContent: Math.round(f[2] * x.g / 100) + " kcal" + (x.ai ? " · 🤖 " + (x.ai === "ia" ? t("pv_ai") : x.ai + " %") : "") })), del),
       h("div", { className: "pctl" }, sizes, h("div", { className: "stepper" }, m, h("b", { textContent: x.g + " g" }), p))));
   });
   wrap.append(list);
@@ -462,7 +581,7 @@ function plateEditor(wrap) {
   let timer; q.oninput = () => { pQuery = q.value; clearTimeout(timer); timer = setTimeout(fill, 150); };
   fill(); wrap.append(opts);
   const save = h("button", { type: "button", className: "btn primary", textContent: t("save") });
-  save.onclick = () => { if (!d.items.length) { toast(t("k_addFoods")); return; } const m = { ...d }; delete m.existing; meals = meals.filter(x => x.id !== m.id); meals.unshift(m); meals.sort((a, b) => b.t - a.t); saveMeals(); draft = null; go("plate"); toast(t("k_saved")); };
+  save.onclick = () => { if (!d.items.length) { toast(t("k_addFoods")); return; } const m = { ...d }; delete m.existing; delete m.scan; meals = meals.filter(x => x.id !== m.id); meals.unshift(m); meals.sort((a, b) => b.t - a.t); saveMeals(); draft = null; go("plate"); toast(t("k_saved")); };
   const cancel = h("button", { type: "button", className: "btn", textContent: t("cancel") });
   cancel.onclick = () => { if (!d.existing && d.photo && !d.photo.startsWith("data:") && NATIVE && NATIVE.deleteImage) try { NATIVE.deleteImage(d.photo); } catch (e) {} draft = null; go("plate"); };
   wrap.append(h("div", { className: "row" }, cancel, save));
@@ -472,14 +591,14 @@ function plateEditor(wrap) {
 function plateAdvice(items) {
   if (!items.length) return "";
   const g = { leg: 0, fec: 0, pro: 0, plat: 0, suc: 0, gra: 0, boi: 0 };
-  items.forEach(x => { const f = K.PLATE[x.i]; if (f && g[f[1]] != null) g[f[1]] += x.g; });
+  items.forEach(x => { const f = foodOf(x); if (f && g[f[1]] != null) g[f[1]] += x.g; });
   const main = g.leg + g.fec + g.pro + g.plat;
   const tips = [];
   if (main && g.leg < main / 3) tips.push(t("k_adv_veg"));
   if (g.fec + g.plat === 0 && g.leg > 0) tips.push(t("k_adv_starch"));
   if (g.pro + g.plat === 0 && main > 0) tips.push(t("k_adv_prot"));
   if (g.gra > 30) tips.push(t("k_adv_fat"));
-  if (g.suc > 100 || g.boi > 0 && items.some(x => /Soda|Jus/.test((K.PLATE[x.i] || [""])[0]))) tips.push(t("k_adv_sugar"));
+  if (g.suc > 100 || g.boi > 0 && items.some(x => /Soda|Jus|soda|jus/.test((foodOf(x) || [""])[0]))) tips.push(t("k_adv_sugar"));
   return tips.length ? "💡 " + tips.join(" ") : "👍 " + t("k_adv_ok");
 }
 
@@ -498,6 +617,20 @@ ctx.modules.push(
     options: box => {
       const inp = h("input", { type: "number", min: 1000, max: 5000, step: 50, value: S.kcalTarget, id: "o-kcal" }); inp.onchange = () => { S.kcalTarget = Math.max(800, Math.min(6000, +inp.value || 2000)); saveSettings(); };
       box.append(h("div", { className: "optcard" }, h("h3", { textContent: t("k_kcalTarget") }), h("p", { className: "sub", textContent: t("k_kcalHelp") }), h("label", { className: "f", htmlFor: "o-kcal", style: "margin:0" }, "kcal", inp)));
+      // Scan d'assiette : reconnaissance sur le téléphone + analyse précise par IA (clé Gemini personnelle)
+      const sc = h("div", { className: "optcard" }, h("h3", { textContent: t("pv_optTitle") }));
+      if (canSee()) {
+        const ready = NATIVE.foodModelReady();
+        sc.append(h("p", { className: "sub", textContent: ready ? t("pv_optModelOk") : t("pv_optModelNo") }));
+        if (!ready) { const b = h("button", { type: "button", className: "btn full", id: "pv-dl", textContent: modelPct !== null ? t("pv_downloading", modelPct) : t("pv_download") }); b.disabled = modelPct !== null; b.onclick = () => downloadModel(() => toast(t("pv_optModelOk"))); sc.append(b); }
+      }
+      if (NATIVE && NATIVE.plateAi) {
+        const key = h("input", { type: "password", id: "o-aikey", value: S.aiKey || "", placeholder: "AIza…", autocomplete: "off" });
+        key.onchange = () => { S.aiKey = key.value.trim(); saveSettings(); toast(S.aiKey ? t("pv_optAiOn") : t("pv_saved")); };
+        const link = h("button", { type: "button", className: "btn full", textContent: t("pv_optAiLink") }); link.onclick = () => ctx.openUrl("https://aistudio.google.com/apikey");
+        sc.append(h("h3", { textContent: t("pv_optAi"), style: "margin-top:12px" }), h("p", { className: "sub", textContent: t("pv_optAiHelp") }), link, h("label", { className: "f", htmlFor: "o-aikey", style: "margin:10px 0 0" }, t("pv_optAiKey"), key));
+      }
+      box.append(sc);
       const clear = h("button", { type: "button", className: "btn danger full", textContent: t("k_clearMeals") }); clear.onclick = () => { meals.forEach(m => { if (m.photo && !m.photo.startsWith("data:") && NATIVE && NATIVE.deleteImage) try { NATIVE.deleteImage(m.photo); } catch (e) {} }); meals = []; saveMeals(); toast(t("f_cleared")); };
       box.append(h("div", { className: "optcard" }, h("h3", { textContent: t("k_journal") }), clear));
     } }

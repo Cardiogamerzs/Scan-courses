@@ -606,7 +606,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         /** Analyse précise d'une assiette par l'IA Gemini de Google (clé personnelle de l'utilisateur).
-         *  La photo (nom de fichier ou data:) est réduite et jointe à la requête ; réponse par window.onHttp(id, statut, texte). */
+         *  La photo (nom de fichier ou data:) est réduite et jointe à la requête ; réponse par window.onPlateAi(id, statut, texte). */
         @JavascriptInterface
         fun plateAi(id: String, ref: String, model: String, key: String, prompt: String) {
             foodPool.execute {
@@ -633,7 +633,7 @@ class MainActivity : AppCompatActivity() {
                     body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
                     c.disconnect()
                 } catch (e: Exception) { code = 0; body = e.message ?: "" }
-                js("window.onHttp && window.onHttp(" + JSONObject.quote(id) + "," + code + "," + JSONObject.quote(body) + ")")
+                js("window.onPlateAi && window.onPlateAi(" + JSONObject.quote(id) + "," + code + "," + JSONObject.quote(body) + ")")
             }
         }
 
