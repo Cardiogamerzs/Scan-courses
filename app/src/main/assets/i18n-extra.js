@@ -429,8 +429,8 @@ add("es", { k_en_lvl0: "Sovée está agotada 😴", k_en_lvl1: "Sovée se despie
   k_en_say5: "Todas las pautas del día cumplidas: ¡bravo, está en plena forma! 🎉" });
 // Base complète hors ligne + fiche produit en 3 photos
 add("fr", { ext_title: "Base complète hors ligne", ext_haveTitle: "Base complète installée",
-  ext_txt: "Plus de 500 000 produits en plus (aliments et cosmétiques), pour reconnaître presque tout en magasin, même sans réseau. Téléchargement unique d'environ 120 Mo : en Wi-Fi c'est mieux 😉",
-  ext_short: "Ton téléphone ne connaît que les 80 000 produits les plus courants. Télécharge la base complète (≈ 120 Mo, Wi-Fi conseillé) pour en reconnaître beaucoup plus, même sans réseau.",
+  ext_txt: "Plus de 500 000 produits en plus (aliments et cosmétiques), pour reconnaître presque tout en magasin, même sans réseau. Téléchargement unique d'environ 70 Mo : en Wi-Fi c'est mieux 😉",
+  ext_short: "Ton téléphone ne connaît que les 80 000 produits les plus courants. Télécharge la base complète (≈ 70 Mo, Wi-Fi conseillé) pour en reconnaître beaucoup plus, même sans réseau.",
   ext_have: (n, d) => n + " produits en plus sur ton téléphone (base du " + d + "). Mise à jour chaque semaine.",
   ext_get: "Télécharger la base complète", ext_update: "Mettre à jour", ext_del: "Supprimer", ext_deleted: "Base complète supprimée",
   ext_loading: p => "Téléchargement… " + p + " %", ext_install: "Installation…", ext_done: "Base complète installée !", ext_fail: "Le téléchargement a échoué. Vérifie ta connexion et réessaie.",
@@ -440,8 +440,8 @@ add("fr", { ext_title: "Base complète hors ligne", ext_haveTitle: "Base complè
   ph_gallery: "Prendre les photos dans la galerie", ph_shoot: "Photo du produit…", ph_prodOk: "Photo enregistrée, nom proposé : vérifie-le", ph_chips: "Textes lus sur l'emballage (touche pour ajouter au nom) :",
   ph_check: "Vérifie la fiche", ph_carb: "Glucides" });
 add("en", { ext_title: "Full offline database", ext_haveTitle: "Full database installed",
-  ext_txt: "Over 500,000 extra products (food and cosmetics), to recognise almost everything in store, even without signal. One-time download of about 120 MB: Wi-Fi is best 😉",
-  ext_short: "Your phone only knows the 80,000 most common products. Download the full database (≈ 120 MB, Wi-Fi recommended) to recognise many more, even offline.",
+  ext_txt: "Over 500,000 extra products (food and cosmetics), to recognise almost everything in store, even without signal. One-time download of about 70 MB: Wi-Fi is best 😉",
+  ext_short: "Your phone only knows the 80,000 most common products. Download the full database (≈ 70 MB, Wi-Fi recommended) to recognise many more, even offline.",
   ext_have: (n, d) => n + " extra products on your phone (database of " + d + "). Updated every week.",
   ext_get: "Download the full database", ext_update: "Update", ext_del: "Delete", ext_deleted: "Full database deleted",
   ext_loading: p => "Downloading… " + p + "%", ext_install: "Installing…", ext_done: "Full database installed!", ext_fail: "Download failed. Check your connection and try again.",
@@ -451,8 +451,8 @@ add("en", { ext_title: "Full offline database", ext_haveTitle: "Full database in
   ph_gallery: "Take the photos from the gallery", ph_shoot: "Product photo…", ph_prodOk: "Photo saved, name suggested: please check", ph_chips: "Text read on the packaging (tap to add to the name):",
   ph_check: "Check the sheet", ph_carb: "Carbohydrates" });
 add("es", { ext_title: "Base completa sin conexión", ext_haveTitle: "Base completa instalada",
-  ext_txt: "Más de 500 000 productos extra (alimentos y cosméticos), para reconocer casi todo en la tienda, incluso sin cobertura. Descarga única de unos 120 MB: mejor con Wi-Fi 😉",
-  ext_short: "Tu teléfono solo conoce los 80 000 productos más comunes. Descarga la base completa (≈ 120 MB, Wi-Fi recomendado) para reconocer muchos más, incluso sin conexión.",
+  ext_txt: "Más de 500 000 productos extra (alimentos y cosméticos), para reconocer casi todo en la tienda, incluso sin cobertura. Descarga única de unos 70 MB: mejor con Wi-Fi 😉",
+  ext_short: "Tu teléfono solo conoce los 80 000 productos más comunes. Descarga la base completa (≈ 70 MB, Wi-Fi recomendado) para reconocer muchos más, incluso sin conexión.",
   ext_have: (n, d) => n + " productos extra en tu teléfono (base del " + d + "). Se actualiza cada semana.",
   ext_get: "Descargar la base completa", ext_update: "Actualizar", ext_del: "Eliminar", ext_deleted: "Base completa eliminada",
   ext_loading: p => "Descargando… " + p + " %", ext_install: "Instalando…", ext_done: "¡Base completa instalada!", ext_fail: "La descarga ha fallado. Comprueba tu conexión y vuelve a intentarlo.",
