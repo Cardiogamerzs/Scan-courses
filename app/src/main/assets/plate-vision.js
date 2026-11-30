@@ -131,6 +131,7 @@ root.PlateVision = { RULES, plateIndexFor, guessPlate };
 (function () {
 const add = (lang, o) => window.I18N && window.I18N[lang] && Object.assign(window.I18N[lang], o);
 add("fr", {
+  pv_module: "Le moteur d'analyse de Google s'installe encore sur ton téléphone (services Google Play). Réessaie dans une minute avec 🔄 Réanalyser.",
   k_plateHonest: "📸 Sovée reconnaît les plats sur la photo et estime les portions et les kcal. Vérifie toujours le résultat : tu peux corriger une portion, retirer ou ajouter un aliment en un geste.",
   pv_looking: "🔎 Sovée regarde ton assiette…", pv_lookingAi: "✨ Analyse précise de ton assiette par l'IA…",
   pv_found: "🤖 Reconnu sur la photo", pv_foundAi: "✨ Reconnu par l'IA", pv_none: "🤔 Je n'ai pas reconnu de plat avec certitude. Ajoute les aliments ci-dessous, ou essaie une photo prise bien au-dessus de l'assiette, avec de la lumière.",
@@ -145,6 +146,7 @@ add("fr", {
   pv_aiPrompt: "Tu es un nutritionniste. Regarde cette photo de repas. Liste chaque aliment visible séparément (par exemple steak, frites, salade, sauce) avec son poids estimé en grammes d'après la taille de l'assiette et des couverts, et ses valeurs nutritionnelles pour 100 g. Réponds en français, uniquement en JSON : {\"plat\":\"nom court du repas\",\"aliments\":[{\"nom\":\"…\",\"grammes\":0,\"kcal_100g\":0,\"proteines_100g\":0,\"glucides_100g\":0,\"lipides_100g\":0,\"groupe\":\"leg|fec|pro|plat|lai|fru|gra|suc|boi\"}],\"remarque\":\"une phrase courte et bienveillante sur l'équilibre du repas\"}. Si ce n'est pas de la nourriture, renvoie {\"aliments\":[]}."
 });
 add("en", {
+  pv_module: "Google's analysis engine is still installing on your phone (Google Play services). Try again in a minute with 🔄 Analyse again.",
   k_plateHonest: "📸 Sovée recognises the dishes in the photo and estimates portions and kcal. Always check the result: you can fix a portion, remove or add a food in one tap.",
   pv_looking: "🔎 Sovée is looking at your plate…", pv_lookingAi: "✨ Precise AI analysis of your plate…",
   pv_found: "🤖 Recognised in the photo", pv_foundAi: "✨ Recognised by AI", pv_none: "🤔 I couldn't recognise a dish for sure. Add the foods below, or try a photo taken from right above the plate, in good light.",
@@ -159,6 +161,7 @@ add("en", {
   pv_aiPrompt: "You are a nutritionist. Look at this meal photo. List each visible food separately (e.g. steak, fries, salad, sauce) with its estimated weight in grams based on the size of the plate and cutlery, and its nutrition values per 100 g. Answer in English, JSON only: {\"plat\":\"short meal name\",\"aliments\":[{\"nom\":\"…\",\"grammes\":0,\"kcal_100g\":0,\"proteines_100g\":0,\"glucides_100g\":0,\"lipides_100g\":0,\"groupe\":\"leg|fec|pro|plat|lai|fru|gra|suc|boi\"}],\"remarque\":\"one short, kind sentence about the balance of the meal\"}. If it is not food, return {\"aliments\":[]}."
 });
 add("es", {
+  pv_module: "El motor de análisis de Google aún se está instalando en tu teléfono (servicios de Google Play). Vuelve a intentarlo en un minuto con 🔄 Analizar de nuevo.",
   k_plateHonest: "📸 Sovée reconoce los platos de la foto y estima las raciones y las kcal. Revisa siempre el resultado: puedes corregir una ración, quitar o añadir un alimento con un toque.",
   pv_looking: "🔎 Sovée mira tu plato…", pv_lookingAi: "✨ Análisis preciso de tu plato con IA…",
   pv_found: "🤖 Reconocido en la foto", pv_foundAi: "✨ Reconocido por la IA", pv_none: "🤔 No he reconocido ningún plato con seguridad. Añade los alimentos abajo, o prueba una foto tomada justo encima del plato, con buena luz.",

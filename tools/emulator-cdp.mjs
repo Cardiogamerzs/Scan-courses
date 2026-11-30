@@ -62,7 +62,7 @@ await step("scan d'assiette (reconnaissance réelle)", async () => {
       const r = await fetch("https://commons.wikimedia.org/wiki/Special:FilePath/" + f + "?width=800", { headers: { "User-Agent": "Sovee-CI-test/1.0" } });
       if (!r.ok) { report.plate.photos[f] = "photo introuvable " + r.status; continue; }
       const data = "data:image/jpeg;base64," + Buffer.from(await r.arrayBuffer()).toString("base64");
-      report.plate.photos[f] = await ev(`new Promise(ok=>{window.onFoodSeen=(id,res,err)=>{if(err)return ok("erreur "+err);const g=PlateVision.guessPlate(res,KitchenData.PLATE);ok({brut:res[0].labels.slice(0,3),aliments:g.items.map(x=>KitchenData.PLATE[x.i][0]+" "+x.g+" g ("+x.ai+" %)")})};Android.recognizeFood("t",${JSON.stringify(data)});setTimeout(()=>ok("délai dépassé"),60000)})`);
+      report.plate.photos[f] = await ev(`new Promise(ok=>{window.onFoodSeen=(id,res,err)=>{if(err)return ok("erreur "+err);const g=PlateVision.guessPlate(res,KitchenData.PLATE);ok({brut:res[0].labels.slice(0,3),aliments:g.items.map(x=>KitchenData.PLATE[x.i][0]+" "+x.g+" g ("+x.ai+" %)")})};Android.recognizeFood("t",${JSON.stringify(data)});setTimeout(()=>ok("délai dépassé"),200000)})`);
     } catch (e) { report.plate.photos[f] = "erreur test " + e.message; }
   }
   console.log(JSON.stringify(report.plate, null, 1));

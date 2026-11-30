@@ -4,7 +4,10 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Base64
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
 import com.google.android.gms.tasks.Tasks
+import java.util.concurrent.TimeUnit
 import com.google.mlkit.common.model.LocalModel
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.label.ImageLabeler
@@ -108,9 +111,25 @@ object FoodVision {
             val x = minOf(w - cw, c * w / 4); val y = minOf(h - ch, r * h / 4)
             crops.add("r${r}c$c" to Bitmap.createBitmap(bmp, x, y, cw, ch))
         }
+        // Le moteur d'analyse est un module des services Google Play : au tout premier usage il peut
+        // être encore en téléchargement. On demande son installation et on patiente (2 min max).
+        val first = crops[0].second
+        var ok = false
+        for (attempt in 0 until 24) {
+            try { Tasks.await(lab.process(InputImage.fromBitmap(first, 0)), 30, TimeUnit.SECONDS); ok = true; break }
+            catch (e: Exception) {
+                val msg = (e.cause?.message ?: e.message ?: "")
+                if (!msg.contains("download", true) && !msg.contains("module", true)) throw e
+                if (attempt == 0) try {
+                    Tasks.await(ModuleInstall.getClient(ctx).installModules(ModuleInstallRequest.newBuilder().addApi(lab).build()), 90, TimeUnit.SECONDS)
+                } catch (_: Exception) {}
+                Thread.sleep(5000)
+            }
+        }
+        if (!ok) throw Exception("module")
         val out = JSONArray()
         for ((name, b) in crops) {
-            val labels = Tasks.await(lab.process(InputImage.fromBitmap(b, 0)))
+            val labels = Tasks.await(lab.process(InputImage.fromBitmap(b, 0)), 30, TimeUnit.SECONDS)
             val arr = JSONArray()
             labels.filter { it.text != "__background__" }.forEach { arr.put(JSONArray().put(it.text).put(Math.round(it.confidence * 1000) / 1000.0)) }
             out.put(JSONObject().put("crop", name).put("labels", arr))

@@ -454,7 +454,7 @@ function scanPlate(d, opts = {}) {
   window.onFoodSeen = (rid, res, err) => {
     if (rid !== id) return;
     if (err === "nomodel") { d.scan = { st: "nomodel" }; ctx.render(); return; }
-    if (err || !res) { if (draft === d) { d.scan = { st: "fail", msg: t("pv_fail") }; ctx.render(); } return; }
+    if (err || !res) { if (draft === d) { d.scan = { st: "fail", msg: /module|download/i.test(err || "") ? t("pv_module") : t("pv_fail") }; ctx.render(); } return; }
     const g = PV.guessPlate(res, K.PLATE);
     const items = g.items.map(x => ({ i: x.i, g: x.g, ai: x.ai }));
     const maybe = g.raw.filter(([l, c]) => c >= 0.08 && PV.plateIndexFor(l, K.PLATE) < 0).slice(0, 3).map(([l]) => l);
