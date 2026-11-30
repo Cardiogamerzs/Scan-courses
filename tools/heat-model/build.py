@@ -73,6 +73,7 @@ for w in list(words) + list(fmap):
         f = lemfreq.get(w, (0,))[0] if w in idx else forms.get(w, ("", 0))[1]
         if not best or f > best[1]: plain[s] = (w, f)
 for s, (w, f) in plain.items(): fmap[s] = idx[w] if w in idx else fmap[w]
+BLOCK = set()
 # Mots mystères : des noms courants de tous les thèmes, du plus simple au plus difficile
 CURATED = """pomme chat soleil plage pain voiture neige chien fleur gâteau mer eau lit football piano lion pluie café école noël
 avion fromage forêt médecin montagne chocolat bateau lune cuisine trésor abeille hiver cœur pirate musique dragon volcan vacances fusée château
@@ -91,12 +92,25 @@ myst, seen = [], set()
 for w in CURATED:
     if w not in idx and w.replace("œ", "oe") in idx: w = w.replace("œ", "oe")
     if w not in idx and w in fmap: w = words[fmap[w]]
+    if w in BLOCK: continue
     if w in idx and w not in seen: myst.append(w); seen.add(w)
 print("Mystères absents du vocabulaire :", [w for w in CURATED if w not in idx])
 # Puis des noms du dictionnaire, du plus courant au plus rare, jusqu'à 5000 : seulement des mots qui sont
 # d'abord des noms (pas « marche » ou « joue »), sans trait d'union ni apostrophe
+# Mots à ne jamais faire deviner (grossiers, sexuels, violents ou blessants) : c'est un jeu pour toute la famille
+BLOCK = set("""mort putain merde flic sein pute salaud connerie bordel meurtre sexe fusil cadavre bombe salope fesse assassin imbécile drogue
+esclave ordure connard pistolet couille nègre arabe suicide enfoiré crétin pédé cancer bite abruti massacre torture meurtrier chiotte gonzesse
+capote bâtard viol assassinat terroriste esclavage sexualité sida pénis tumeur orgasme prostitution drogué violeur tapette avortement pédale
+terrorisme cocaïne branleur vagin tuerie préservatif inceste islam clebs bikini racisme crachat lèpre pédophile pédophilie prostituée héroïne
+nazi nazisme juif youpin bougnoule négro gouine tarlouze enculé nichon baise baiseur cul con conne idiot débile vomi morve pisse caca
+testicule strip stripteaseuse raciste génocide catin garce poufiasse pétasse grognasse pouffiasse trou-du-cul couilles foutre sperme
+érection masturbation pornographie porno lesbienne homo homosexuel tantouze travelo bimbo maîtresse amant amante adultère cocu
+overdose shit joint cannabis haschisch héroïnomane camé junkie seringue bourreau guillotine pendaison pendu noyade noyé décapitation
+fusillade carnage tueur sadique sadisme psychopathe agonie cercueil enterrement funérailles cimetière deuil veuve veuf orphelin
+""".split())
 for w in words:
     if len(myst) >= 5000: break
+    if w in BLOCK: continue
     if w in seen or lemfreq[w][1] != "NOM" or len(w) < 4 or "-" in w or "'" in w: continue
     if formcat.get(w, ("NOM",))[0] != "NOM": continue
     if idx[w] < 40: continue
