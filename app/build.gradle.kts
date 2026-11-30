@@ -73,4 +73,6 @@ dependencies {
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0-beta1")
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+    // Reconnaissance des plats sur la photo d'une assiette (modèle téléchargé une fois, analyse sur le téléphone)
+    implementation("com.google.android.gms:play-services-mlkit-image-labeling-custom:16.0.0-beta5")
 }

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Télécharge le modèle de reconnaissance de plats « AIY food V1 » (Google, licence Apache 2.0,
 # 2 024 plats, fonctionne sur le téléphone sans connexion) et extrait sa liste de plats.
+# Le modèle (21 Mo) est publié dans les Releases (tag food-model-v1) : l'appli le télécharge une seule fois.
 set -u
-OUT=app/src/main/assets/ml
+OUT=food-model-out
 mkdir -p "$OUT" tools/food-model
 T=$(mktemp -d)
 ok=0
