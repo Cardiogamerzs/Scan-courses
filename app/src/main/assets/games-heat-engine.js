@@ -60,5 +60,5 @@ function clues(mystery) {
   const pick = from => { for (let r = from; r < from + 60 && r < R.order.length; r++) { const w = M.words[R.order[r]]; if (!strip(w).startsWith(stem) && w.length > 2) return w; } return M.words[R.order[from]]; };
   return [pick(60), pick(20), pick(6)];
 }
-window.SoveeHeat = { load, find, score, tier, clues, ready: () => !!M, mystery: () => (M ? M.myst.slice(0, 200) : []), pretty: w => String(w) };
+window.SoveeHeat = { load, find, score, tier, clues, ready: () => !!M, mystery: () => (M ? M.myst : []), pretty: w => String(w) };
 })();

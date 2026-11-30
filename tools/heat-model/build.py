@@ -24,7 +24,7 @@ if not lex: sys.exit("Lexique introuvable")
 rows = list(csv.DictReader(io.StringIO(lex), delimiter="\t"))
 print("Lexique :", len(rows), "lignes")
 ok_word = re.compile(r"^[a-zàâäçéèêëîïôöùûüÿœæ'-]+$")
-lemfreq, forms = {}, {}
+lemfreq, forms, formcat = {}, {}, {}
 for r in rows:
     o, l, c = r["ortho"].strip(), r["lemme"].strip(), r["cgram"].strip()
     if not ok_word.match(o) or not ok_word.match(l) or " " in o: continue
@@ -33,6 +33,7 @@ for r in rows:
     if c in ("NOM", "VER", "ADJ", "ADV", "ONO"):
         if f > lemfreq.get(l, (0, ""))[0]: lemfreq[l] = (f, c)
     if o not in forms or ff > forms[o][1]: forms[o] = (l, ff)
+    if ff > formcat.get(o, ("", -1))[1]: formcat[o] = (c, ff)
 
 # 2) Vecteurs fastText (seulement le début du fichier : les mots les plus fréquents)
 want = set(lemfreq)
@@ -92,6 +93,14 @@ for w in CURATED:
     if w not in idx and w in fmap: w = words[fmap[w]]
     if w in idx and w not in seen: myst.append(w); seen.add(w)
 print("Mystères absents du vocabulaire :", [w for w in CURATED if w not in idx])
+# Puis des noms du dictionnaire, du plus courant au plus rare, jusqu'à 5000 : seulement des mots qui sont
+# d'abord des noms (pas « marche » ou « joue »), sans trait d'union ni apostrophe
+for w in words:
+    if len(myst) >= 5000: break
+    if w in seen or lemfreq[w][1] != "NOM" or len(w) < 4 or "-" in w or "'" in w: continue
+    if formcat.get(w, ("NOM",))[0] != "NOM": continue
+    if idx[w] < 40: continue
+    myst.append(w); seen.add(w)
 js = "// Modèle de Chaud'mot (généré par tools/heat-model/build.py).\n// Vecteurs : fastText cc.fr.300 (CC BY-SA 3.0, Facebook AI Research), réduits par ACP. Dictionnaire : Lexique 3.83 (CC BY-SA 4.0).\n"
 js += "window.SoveeHeatModel = " + json.dumps({"dim": DIM, "words": "|".join(words), "forms": "|".join(k + ":" + str(v) for k, v in fmap.items()), "mystery": myst}, ensure_ascii=False, separators=(",", ":")) + ";\n"
 open(OUT + "games-heat-model.js", "w", encoding="utf-8").write(js)

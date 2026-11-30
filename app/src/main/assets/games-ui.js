@@ -232,14 +232,16 @@ G.levelMap = o => {
   play.onclick = () => { sfx("tap"); map.remove(); o.onPlay(o.to); };
   map.append(head, scroll, play);
   o.scr.append(map);
-  const w = scroll.clientWidth || 360, STEP = 92, PAD = 110, total = PAD * 2 + (max - 1) * STEP;
+  // Avec beaucoup de niveaux, on ne dessine qu'un morceau du chemin autour de Sovée
+  const lo = max > 120 ? Math.max(1, Math.min(o.from, o.to) - 30) : 1, hi = max > 120 ? Math.min(max, lo + 79) : max;
+  const w = scroll.clientWidth || 360, STEP = 92, PAD = 110, total = PAD * 2 + (hi - lo) * STEP;
   land.style.height = total + "px";
-  const P = i => [Math.round(w / 2 + Math.sin(i * 0.95) * w * 0.28), total - PAD - (i - 1) * STEP];
-  let d = "M" + P(1).join(" ");
-  for (let i = 1; i < max; i++) { const [x1, y1] = P(i), [x2, y2] = P(i + 1); d += " C" + x1 + " " + (y1 - STEP / 2) + " " + x2 + " " + (y2 + STEP / 2) + " " + x2 + " " + y2; }
+  const P = i => [Math.round(w / 2 + Math.sin(i * 0.95) * w * 0.28), total - PAD - (i - lo) * STEP];
+  let d = "M" + P(lo).join(" ");
+  for (let i = lo; i < hi; i++) { const [x1, y1] = P(i), [x2, y2] = P(i + 1); d += " C" + x1 + " " + (y1 - STEP / 2) + " " + x2 + " " + (y2 + STEP / 2) + " " + x2 + " " + y2; }
   land.innerHTML = '<svg class="bbmsvg" width="' + w + '" height="' + total + '"><path d="' + d + '" class="bbmedge"/><path d="' + d + '" class="bbmroad"/><path d="' + d + '" class="bbmdash"/></svg>';
   const DECO = o.deco || ["🌳", "🥕", "🌻", "🍓", "🥦", "🌷", "🍄", "🌽", "🍅", "🌲", "🫑", "🌼", "🥬", "🐝", "🍆", "🪴"];
-  for (let i = 1; i <= max; i++) {
+  for (let i = lo; i <= hi; i++) {
     const [x, y] = P(i), st = SS[i] || 0, state = i < unlocked || st ? "done" : i === unlocked ? "cur" : "lock";
     const n = h("button", { type: "button", className: "bbmn " + state + (i % 10 === 0 ? " big" : "") });
     n.style.left = x + "px"; n.style.top = y + "px";
