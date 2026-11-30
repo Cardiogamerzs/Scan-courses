@@ -6,6 +6,8 @@ const R = root.FoodRules, D = root.FoodData;
 root.FoodUI = { install(ctx) {
 const { h, t, T, settings, saveSettings, go, header, openSheet, closeSheet, VIEWS, fab, lsGet, lsSet, toast, NATIVE } = ctx;
 settings.food = Object.assign({ setup: false, preset: "balanced", weights: { ...R.DEFAULT_WEIGHTS }, diets: [], pregnancy: true, baby: true }, settings.food || {});
+// Passage au profil à 3 critères (Santé, Environnement, Bio) : tout repart en « Très important »
+if (!settings.food.weights || settings.food.weights.health == null) { settings.food.weights = { ...R.DEFAULT_WEIGHTS }; settings.food.preset = "balanced"; }
 const F = settings.food;
 F.health = Object.assign({ salt: false, diabetes: false, chol: false, allergens: [] }, F.health || {});
 R.setHealth(F.health);
@@ -662,8 +664,9 @@ function healthTab(body, p, sc) {
   // Détail de la note
   body.append(h("h3", { className: "sect", textContent: t("f_scoreDetail") }));
   const det = h("div", { className: "nlist" });
-  sc.parts.forEach(([k, v, w]) => det.append(item("•", t("w_" + k), t("f_weight", w), Math.round(v * 100) + "%", v >= .7 ? LV.low : v >= .4 ? LV.mid : LV.high)));
-  if (adds.some(a => a.risk === "high") && F.weights.additives) det.append(h("p", { className: "sub", textContent: t("f_capped") }));
+  sc.parts.forEach(([k, v, w, sub]) => det.append(item("•", t("w_" + k), t("f_weight", w), Math.round(v * 100) + "%", v >= .7 ? LV.low : v >= .4 ? LV.mid : LV.high,
+    sub ? sub.map(([sk, sv]) => h("small", { textContent: "• " + t("w_" + sk) + " : " + Math.round(sv * 100) + "%" })) : null)));
+  if (adds.some(a => a.risk === "high") && F.weights.health) det.append(h("p", { className: "sub", textContent: t("f_capped") }));
   body.append(det);
   if (p.ing) { const ing = h("details", { className: "ing" }, h("summary", { textContent: t("f_ingredients") }), h("p", { textContent: p.ing })); body.append(ing); }
   altCarousel(body, p);
@@ -1068,7 +1071,7 @@ function prefsEditor() {
   box.append(h("div", { className: "optcard" }, h("h3", { textContent: t("ob_profile") }), presets));
   // Réglage fin
   const fine = h("div", { className: "optcard" }, h("h3", { textContent: t("ob_weights") }), h("p", { className: "sub", textContent: t("ob_weightsHelp") }));
-  ["nutrition", "additives", "processing", "environment", "organic"].forEach(k => {
+  ["health", "environment", "organic"].forEach(k => {
     const sel = h("div", { className: "wsel" });
     [0, 1, 2, 3].forEach(v => { const b = h("button", { type: "button", textContent: t("wv_" + v) }); b.setAttribute("aria-pressed", String(F.weights[k] === v)); b.onclick = () => { F.weights[k] = v; F.preset = "custom"; saveSettings(); ctx.render(); }; sel.append(b); });
     fine.append(h("div", { className: "wline" }, h("span", { textContent: t("w_" + k) }), sel));
