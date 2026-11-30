@@ -212,6 +212,19 @@ VIEWS.home = root => {
   ];
   for (const m of ctx.modules) { ICONS[m.key] = m.icon; tiles.push({ key: m.key, el: mk(m.key, m.color, m.title(), m.sub(), m.badge ? m.badge() : null), color: m.color }); }
   const extra = h("div", { className: "homeextra" }); for (const hk of ctx.homeHooks) { try { hk(extra); } catch (e) { console.error(e); } }
+  // « Ma journée » tout en haut, à droite de Sovée ; le bouton Scanner prend sa place d'avant
+  const day = extra.querySelector(".dayCard");
+  if (day) {
+    bubble.remove(); hero.classList.add("withDay"); hero.append(day);
+    pet.onclick = () => {
+      tipIdx++; const anim = ["hop", "wiggle", "spin", "squash"][tipIdx % 4];
+      pet.classList.remove("hop", "wiggle", "spin", "squash"); void pet.offsetWidth; pet.classList.add(anim);
+      toast(tips[tipIdx % tips.length]);
+    };
+  }
+  const scanBtn = h("button", { type: "button", className: "homescan" }, h("span", { className: "hsico", textContent: "📷" }), h("div", {}, h("b", { textContent: t("hw_scan") }), h("small", { textContent: t("modFood") })));
+  scanBtn.onclick = () => { if (ctx.scanBarcode) ctx.scanBarcode(c => ctx.openProduct(c), m => toast(m)); else go("food"); };
+  extra.append(scanBtn);
   let modsBlock;
   if (ctx.layoutHome) { try { modsBlock = ctx.layoutHome(tiles); } catch (e) { console.error(e); } }
   if (!modsBlock) { tiles.forEach(x => mods.append(x.el)); modsBlock = h("div", {}, h("h2", { className: "homeh", textContent: t("hello") }), mods); }

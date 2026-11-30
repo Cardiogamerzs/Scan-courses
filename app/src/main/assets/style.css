@@ -759,3 +759,13 @@ html.bigtext .btn,html.bigtext .seg button{min-height:48px}
 .extbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
 .netbox{background:var(--surface);border:1px solid var(--line);border-left:5px solid #e67e22;border-radius:16px;padding:12px 14px;margin-top:10px}
 .netbox p{margin:4px 0 8px;font-size:14px;color:var(--muted)}
+
+/* Accueil : Ma journée à droite de Sovée, bouton Scanner en dessous */
+.hero.withDay{padding:10px 10px 10px 2px;align-items:stretch}
+.hero.withDay .pet{align-self:center}
+.hero.withDay .pet .mascot{width:96px;height:auto}
+.hero.withDay .dayCard{position:relative;z-index:1;flex:1;min-width:0;padding:10px 12px;gap:6px}
+.homescan{display:flex;align-items:center;gap:12px;width:100%;border:0;border-radius:20px;padding:14px 16px;background:linear-gradient(135deg,#1f9d55,#0f766e);color:#fff;text-align:left;cursor:pointer;box-shadow:0 6px 16px rgba(15,118,110,.25);font-family:var(--f-body)}
+.homescan .hsico{font-size:30px;line-height:1}
+.homescan b{display:block;font:800 17px var(--f-display)}
+.homescan small{display:block;opacity:.85;font-size:12.5px}
