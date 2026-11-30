@@ -736,3 +736,26 @@ html.bigtext .btn,html.bigtext .seg button{min-height:48px}
 .pvcard .row{margin-top:10px}
 .pvrun{margin:0;font-weight:700;animation:pvpulse 1.2s ease-in-out infinite}
 @keyframes pvpulse{50%{opacity:.45}}
+/* Fiche produit en 3 photos */
+.ptiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0 4px}
+.ptile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:112px;padding:10px 6px;border-radius:18px;border:2px dashed var(--line);background:var(--surface) center/cover no-repeat;color:var(--text);text-align:center;cursor:pointer;font:inherit}
+.ptile .pti{font-size:30px;line-height:1}
+.ptile b{font-size:13px}
+.ptile small{font-size:11px;color:var(--muted);line-height:1.2}
+.ptile.done{border-style:solid;border-color:var(--accent)}
+.ptile.done::after{content:"✓";position:absolute;top:6px;right:8px;width:22px;height:22px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;font-size:13px;line-height:22px}
+.ptile.hasimg .pti,.ptile.hasimg small{visibility:hidden}
+.ptile.hasimg b{background:rgba(0,0,0,.55);color:#fff;padding:2px 8px;border-radius:8px;margin-top:auto}
+.toggle.small span{font-size:13px;color:var(--muted)}
+.phstatus{min-height:1.2em;font-weight:600}
+.phchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-4px 0 10px}
+.phchips small{width:100%;color:var(--muted)}
+.phchip{font-size:13px;padding:6px 10px;cursor:pointer;color:var(--text)}
+.phchip:disabled{opacity:.4}
+.extbox{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px 16px;margin-top:12px}
+.extbox b{font-family:var(--f-display);font-size:16px}
+.extbox p{margin:6px 0 10px;color:var(--muted);font-size:14px}
+.extbar{height:8px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0}
+.extbar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.netbox{background:var(--surface);border:1px solid var(--line);border-left:5px solid #e67e22;border-radius:16px;padding:12px 14px;margin-top:10px}
+.netbox p{margin:4px 0 8px;font-size:14px;color:var(--muted)}

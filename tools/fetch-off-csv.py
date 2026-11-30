@@ -1,7 +1,8 @@
 """Extrait de l'export CSV complet d'Open Food Facts / Open Beauty Facts les produits vendus
 en France les plus scannés, au format JSON Lines attendu par tools/build-db.mjs.
 
-Usage : python3 tools/fetch-off-csv.py <dossier de sortie> [nb aliments] [nb cosmétiques] [nb marques distributeurs en plus]
+Usage : python3 tools/fetch-off-csv.py <dossier de sortie> [nb aliments] [nb cosmétiques] [nb marques distributeurs en plus] [nb aliments base étendue] [nb cosmétiques base étendue]
+La « base étendue » (ext-food.jsonl, ext-beauty.jsonl) est téléchargée par l'appli après l'installation (hors APK, voir tools/pack-ext.mjs).
 L'export (~1 Go compressé) est lu en flux, sans être stocké.
 """
 import csv, gzip, heapq, io, json, os, re, sys, unicodedata, urllib.request
@@ -10,6 +11,10 @@ out = sys.argv[1] if len(sys.argv) > 1 else "offdata"
 FOOD_MAX = int(sys.argv[2]) if len(sys.argv) > 2 else 50000
 BEAUTY_MAX = int(sys.argv[3]) if len(sys.argv) > 3 else 8000
 STORE_MAX = int(sys.argv[4]) if len(sys.argv) > 4 else 15000
+EXT_FOOD = int(sys.argv[5]) if len(sys.argv) > 5 else 0
+EXT_BEAUTY = int(sys.argv[6]) if len(sys.argv) > 6 else 0
+# Base étendue : la France d'abord, puis les pays voisins (produits importés, marques de Lidl/Aldi souvent enregistrées ailleurs)
+NEAR = ("en:france", "en:belgium", "en:switzerland", "en:luxembourg", "en:germany", "en:italy", "en:spain", "en:netherlands", "en:monaco")
 os.makedirs(out, exist_ok=True)
 csv.field_size_limit(sys.maxsize)
 UA = {"User-Agent": "ScanCourses/2.0 (application personnelle, github.com/Cardiogamerzs/Scan-courses)"}
@@ -52,16 +57,24 @@ def store_brand(r):
 def has_data(r):
     return bool((r.get("ingredients_text") or r.get("ingredients_text_fr") or "").strip() or num(r.get("energy-kcal_100g")) is not None or r.get("nutriscore_grade"))
 
-def top(urls, keep, limit, extra=0, strict=False):
-    """Les `limit` produits les plus scannés en France, plus jusqu'à `extra` produits de marques distributeurs."""
-    heap, sb, n = [], [], 0
+def top(urls, keep, limit, extra=0, strict=False, ext=0, ext_any=False):
+    """Les `limit` produits les plus scannés en France, plus jusqu'à `extra` produits de marques distributeurs.
+    Avec `ext` : renvoie aussi (à part) les `ext` produits suivants pour la base étendue (France d'abord, puis pays voisins)."""
+    heap, sb, eh, n = [], [], [], 0
     for r in rows(urls):
         n += 1
         if n % 500000 == 0: print(n, "lignes lues")
-        if "en:france" not in (r.get("countries_tags") or ""): continue
+        ctags = r.get("countries_tags") or ""
         if not r.get("code") or not (r.get("product_name") or "").strip(): continue
         if strict and not has_data(r): continue
         scans = num(r.get("unique_scans_n")) or 0
+        if ext:
+            fr = "en:france" in ctags
+            if fr or ext_any or any(c in ctags for c in NEAR):
+                k3 = ((1 if fr else 0), scans, r["code"])
+                if len(eh) < ext + limit + extra: heapq.heappush(eh, k3 + (n, keep(r)))
+                elif k3 > eh[0][:3]: heapq.heapreplace(eh, k3 + (n, keep(r)))
+        if "en:france" not in ctags: continue
         item = (scans, r["code"], keep(r))
         if len(heap) < limit: heapq.heappush(heap, item)
         elif scans > heap[0][0]: heapq.heapreplace(heap, item)
@@ -76,7 +89,15 @@ def top(urls, keep, limit, extra=0, strict=False):
     inside = sum(1 for x in sb if x[1] in seen)
     more = [x[2] for x in sorted(sb, reverse=True) if x[1] not in seen][:extra]
     if extra: print("marques distributeurs : déjà dans le top", inside, "· ajoutées", len(more))
-    return best + more
+    if not ext: return best + more
+    inapk = seen | {x["code"] for x in more}
+    rest, done = [], set()
+    for x in sorted(eh, key=lambda x: x[:4], reverse=True):
+        if x[2] in inapk or x[2] in done: continue
+        done.add(x[2]); rest.append(x[4])
+        if len(rest) >= ext: break
+    print("base étendue :", len(rest), "produits en plus de l'APK")
+    return best + more, rest
 
 NUTS = ["energy-kcal_100g", "fat_100g", "saturated-fat_100g", "sugars_100g", "salt_100g", "fiber_100g", "proteins_100g", "fruits-vegetables-nuts_100g", "fruits-vegetables-nuts-estimate_100g", "fruits-vegetables-nuts-estimate-from-ingredients_100g", "fruits-vegetables-legumes-estimate-from-ingredients_100g"]
 def food(r):
@@ -108,9 +129,12 @@ def write(name, items):
         for it in items: f.write(json.dumps(it, ensure_ascii=False) + "\n")
     print(name, ":", len(items), "produits")
 
-f = top(["https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz"], food, FOOD_MAX, STORE_MAX, strict=True)
+f = top(["https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz"], food, FOOD_MAX, STORE_MAX, strict=True, ext=EXT_FOOD)
+if EXT_FOOD: f, ef = f; write("ext-food.jsonl", ef)
 write("food.jsonl", f)
+# Cosmétiques : Open Beauty Facts est petite, la base étendue prend tous les pays
 b = top(["https://static.openbeautyfacts.org/data/en.openbeautyfacts.org.products.csv.gz",
-         "https://static.openbeautyfacts.org/data/en.openbeautyfacts.org.products.csv"], beauty, BEAUTY_MAX)
+         "https://static.openbeautyfacts.org/data/en.openbeautyfacts.org.products.csv"], beauty, BEAUTY_MAX, ext=EXT_BEAUTY, ext_any=True)
+if EXT_BEAUTY: b, eb = b; write("ext-beauty.jsonl", eb)
 write("beauty.jsonl", b)
 if len(f) < 1000: raise SystemExit("Trop peu de produits alimentaires")

@@ -38,11 +38,11 @@ jobs:
         id: offcache
         with:
           path: offdata
-          key: offdata-v6-${{ steps.week.outputs.w }}
+          key: offdata-v7-${{ steps.week.outputs.w }}
 
       - name: Télécharger la base Open Food Facts / Open Beauty Facts
         if: steps.offcache.outputs.cache-hit != 'true'
-        run: python3 tools/fetch-off-csv.py offdata 50000 8000 15000
+        run: python3 tools/fetch-off-csv.py offdata 50000 8000 15000 500000 200000
 
       # Compositions absentes de l'export CSV (remplies dans une autre langue) : complétées depuis la base complète
       - name: Compléter les listes d'ingrédients
@@ -58,6 +58,21 @@ jobs:
 
       - name: Construire la base hors ligne de l'appli
         run: node tools/build-db.mjs offdata/food.jsonl offdata/beauty.jsonl && node tools/diag-cosmetics.mjs && node tools/pack-db.mjs
+
+      # Base complète (des centaines de milliers de produits en plus) : trop lourde pour l'APK,
+      # publiée à part et téléchargée par l'appli à la demande (Scan alimentaire)
+      - name: Publier la base complète
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -s offdata/ext-food.jsonl ]; then echo "Pas de base complète dans le cache."; exit 0; fi
+          node tools/pack-ext.mjs offdata/ext-food.jsonl offdata/ext-beauty.jsonl "$RUNNER_TEMP/ext"
+          (cd "$RUNNER_TEMP/ext" && zip -0 -r -q "$GITHUB_WORKSPACE/sovee-base.zip" .)
+          ls -l sovee-base.zip
+          gh release view base-produits >/dev/null 2>&1 || gh release create base-produits --title "Base produits complète" \
+            --notes "Base téléchargée par l'appli Sovée (Scan alimentaire > Base complète hors ligne). Mise à jour chaque semaine." --latest=false
+          gh release upload base-produits sovee-base.zip --clobber
+          rm -rf "$RUNNER_TEMP/ext" sovee-base.zip
 
       # Anglais sur tout le contenu : traduction automatique, gardée en cache (seuls les nouveaux textes sont traduits)
       - uses: actions/setup-python@v5
