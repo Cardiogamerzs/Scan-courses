@@ -730,3 +730,9 @@ html.bigtext .btn,html.bigtext .seg button{min-height:48px}
 .pverd .ndot{width:13px;height:13px;flex:none}
 .pwhen{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;margin-top:4px}
 .cpcol .pimg{width:72px;height:72px}
+/* Scan d'assiette */
+.pvcard{margin-top:12px}
+.pvcard h3{margin:0 0 4px}
+.pvcard .row{margin-top:10px}
+.pvrun{margin:0;font-weight:700;animation:pvpulse 1.2s ease-in-out infinite}
+@keyframes pvpulse{50%{opacity:.45}}

@@ -1,0 +1,31 @@
+name: Modèle Scan d'assiette
+
+# Publie le modèle de reconnaissance des plats dans les Releases (tag food-model-v1).
+# L'appli le télécharge une seule fois, au premier scan d'assiette (21 Mo, hors de l'APK).
+on:
+  push:
+    branches: [claude/project-thread-0ttp12]
+    paths: ["tools/food-model/fetch.sh"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash tools/food-model/fetch.sh
+      - name: Publier le modèle
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: food-model-v1
+          name: Modèle de reconnaissance des plats (Scan d'assiette)
+          body: |
+            Modèle « AIY food V1 » de Google (licence Apache 2.0, 2 023 plats), utilisé par le Scan d'assiette de Sovée.
+            Téléchargé une seule fois par l'appli, l'analyse se fait ensuite sur le téléphone, sans connexion.
+          prerelease: true
+          make_latest: false
+          files: food-model-out/food.tflite

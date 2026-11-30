@@ -516,7 +516,7 @@ ctx.homeHooks.push(el => {
   // Eau et calories du jour
   const DAY_KEY = "sc-balance-day", all = lsGet(DAY_KEY, {}), k = isoDay(), d = Object.assign({ fl: 0, water: 0, dairy: 0, whole: false, move: false }, all[k] || {});
   const meals = lsGet("sc-meals", []).filter(m => isoDay(new Date(m.t)) === k);
-  const PL = K.PLATE || [], kcal = Math.round(meals.reduce((s, m) => s + (m.items || []).reduce((a, x) => a + ((PL[x.i] || [])[2] || 0) * x.g / 100, 0), 0));
+  const PL = K.PLATE || [], kcal = Math.round(meals.reduce((s, m) => s + (m.items || []).reduce((a, x) => a + ((x.c || PL[x.i] || [])[2] || 0) * x.g / 100, 0), 0));
   const target = (settings.kitchen && settings.kitchen.kcalTarget) || 2000;
   const card = h("div", { className: "dayCard" });
   const mood = d.water >= 8 ? "😍" : d.water >= 4 ? "😊" : "🥵";

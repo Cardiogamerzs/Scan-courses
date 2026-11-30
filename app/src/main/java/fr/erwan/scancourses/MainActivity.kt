@@ -65,6 +65,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var web: WebView
     private lateinit var root: FrameLayout
+    private val foodPool = Executors.newSingleThreadExecutor()
     private val docsDir by lazy { File(filesDir, "docs").apply { mkdirs() } }
 
     // Résultat du scanner de documents de Google (recto, verso)
@@ -575,6 +576,67 @@ class MainActivity : AppCompatActivity() {
         }
 
         /** Couleur des barres système assortie au fond choisi. */
+        /** Scan d'assiette : le modèle de reconnaissance des plats est-il déjà sur le téléphone ? */
+        @JavascriptInterface
+        fun foodModelReady(): Boolean = FoodVision.ready(this@MainActivity)
+
+        /** Télécharge le modèle (une seule fois) ; avancement par window.onFoodModel(pourcentage, erreur). */
+        @JavascriptInterface
+        fun downloadFoodModel() {
+            foodPool.execute {
+                val err = FoodVision.download(this@MainActivity) { pct -> js("window.onFoodModel && window.onFoodModel($pct,null)") }
+                js("window.onFoodModel && window.onFoodModel(" + (if (err == null) "100,null" else "-1," + JSONObject.quote(err)) + ")")
+            }
+        }
+
+        /** Reconnaît les plats de la photo (nom de fichier ou data:) ; résultat par window.onFoodSeen(id, json, erreur). */
+        @JavascriptInterface
+        fun recognizeFood(id: String, ref: String) {
+            foodPool.execute {
+                var res: String? = null; var err: String? = null
+                try {
+                    if (!FoodVision.ready(this@MainActivity)) err = "nomodel"
+                    else {
+                        val bmp = FoodVision.loadBitmap(docsDir, ref)
+                        if (bmp == null) err = "photo" else res = FoodVision.recognize(this@MainActivity, bmp).toString()
+                    }
+                } catch (e: Throwable) { err = e.message ?: "erreur" }
+                js("window.onFoodSeen && window.onFoodSeen(" + JSONObject.quote(id) + "," + (res ?: "null") + "," + (if (err == null) "null" else JSONObject.quote(err)) + ")")
+            }
+        }
+
+        /** Analyse précise d'une assiette par l'IA Gemini de Google (clé personnelle de l'utilisateur).
+         *  La photo (nom de fichier ou data:) est réduite et jointe à la requête ; réponse par window.onPlateAi(id, statut, texte). */
+        @JavascriptInterface
+        fun plateAi(id: String, ref: String, model: String, key: String, prompt: String) {
+            foodPool.execute {
+                var code = 0; var body = ""
+                try {
+                    val bmp = FoodVision.loadBitmap(docsDir, ref) ?: throw Exception("photo")
+                    val s = minOf(1f, 768f / maxOf(bmp.width, bmp.height))
+                    val small = if (s < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * s).toInt(), (bmp.height * s).toInt(), true) else bmp
+                    val bos = java.io.ByteArrayOutputStream(); small.compress(Bitmap.CompressFormat.JPEG, 85, bos)
+                    val b64 = android.util.Base64.encodeToString(bos.toByteArray(), android.util.Base64.NO_WRAP)
+                    val req = JSONObject()
+                        .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray()
+                            .put(JSONObject().put("inline_data", JSONObject().put("mime_type", "image/jpeg").put("data", b64)))
+                            .put(JSONObject().put("text", prompt)))))
+                        .put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("temperature", 0.2))
+                    val m = model.filter { it.isLetterOrDigit() || it == '-' || it == '.' }
+                    val c = URL("https://generativelanguage.googleapis.com/v1beta/models/$m:generateContent").openConnection() as HttpURLConnection
+                    c.requestMethod = "POST"; c.doOutput = true
+                    c.connectTimeout = 15000; c.readTimeout = 60000
+                    c.setRequestProperty("Content-Type", "application/json")
+                    c.setRequestProperty("x-goog-api-key", key.trim())
+                    c.outputStream.use { it.write(req.toString().toByteArray()) }
+                    code = c.responseCode
+                    body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+                    c.disconnect()
+                } catch (e: Exception) { code = 0; body = e.message ?: "" }
+                js("window.onPlateAi && window.onPlateAi(" + JSONObject.quote(id) + "," + code + "," + JSONObject.quote(body) + ")")
+            }
+        }
+
         @JavascriptInterface
         fun setBars(hex: String, lightBars: Boolean) {
             runOnUiThread {

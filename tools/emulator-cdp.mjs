@@ -53,6 +53,21 @@ await step("Accueil personnalisable", async () => { await ev(`SoveeTest.go('home
 await step("Boutique", async () => { await ev(`SoveeTest.go('dress')`, 1500); await shot("dress-hauts"); await click("#app .drtab", "Sovée"); await sleep(500); await click("#app .drtile", "Sovéa"); await sleep(500); await click("#app .drtab", "Chapeaux"); await sleep(500); await shot("dress-femme-chapeaux"); });
 await step("4.7 index glycémique", async () => { await ev("SoveeTest.open('3017620422003')", 6000); await ev("window.scrollTo(0,99999)", 600); report.gi = await ev("(document.querySelector('.gibox')||{}).innerText||'pas d IG'"); await shot("47-fiche-ig"); });
 await step("4.7 anglais", async () => { await ev(crawlSrc); report.crawl.en = await ev(`window.__crawl("en")`); report.trSize = await ev("window.SoveeTr&&SoveeTr.size()"); await ev("SoveeTest.go('recipes')", 1500); report.enRecipes = await ev("document.getElementById('app').innerText.slice(0,500)"); await shot("47-recettes-en"); await ev(`window.__crawl("fr")`); });
+// Scan d'assiette : téléchargement du modèle puis reconnaissance réelle sur quelques photos de plats (Wikimedia Commons)
+await step("scan d'assiette (reconnaissance réelle)", async () => {
+  report.plate = { download: await ev(`new Promise(ok=>{if(Android.foodModelReady())return ok("déjà là");window.onFoodModel=(p,e)=>{if(e)ok("erreur "+e);else if(p>=100)ok("ok")};Android.downloadFoodModel();setTimeout(()=>ok("délai dépassé"),180000)})`), photos: {} };
+  const files = ["Eq_it-na_pizza-margherita_sep2005_sml.jpg", "Lasagna_NCI_Visuals_Online.jpg", "Steak_frites.jpg", "Hamburger_(black_bg).jpg", "Sushi_platter.jpg", "Couscous_with_vegetables.jpg", "Ratatouille.jpg", "Spaghetti_bolognese_(hozinja).jpg"];
+  for (const f of files) {
+    try {
+      const r = await fetch("https://commons.wikimedia.org/wiki/Special:FilePath/" + f + "?width=800", { headers: { "User-Agent": "Sovee-CI-test/1.0" } });
+      if (!r.ok) { report.plate.photos[f] = "photo introuvable " + r.status; continue; }
+      const data = "data:image/jpeg;base64," + Buffer.from(await r.arrayBuffer()).toString("base64");
+      report.plate.photos[f] = await ev(`new Promise(ok=>{window.onFoodSeen=(id,res,err)=>{if(err)return ok("erreur "+err);const g=PlateVision.guessPlate(res,KitchenData.PLATE);ok({brut:res[0].labels.slice(0,3),aliments:g.items.map(x=>KitchenData.PLATE[x.i][0]+" "+x.g+" g ("+x.ai+" %)")})};Android.recognizeFood("t",${JSON.stringify(data)});setTimeout(()=>ok("délai dépassé"),200000)})`);
+    } catch (e) { report.plate.photos[f] = "erreur test " + e.message; }
+  }
+  console.log(JSON.stringify(report.plate, null, 1));
+  await ev("SoveeTest.go('plate')", 1200); await shot("plate-scan");
+});
 for (const v of ["bathroom", "meds", "progress", "family", "recipes", "balance", "plate", "qr", "cards"]) await step("écran " + v, async () => { await ev(`SoveeTest.go('${v}')`, 1500); await shot(v); });
 await step("notification", async () => { await ev("Android.remind(4242, Date.now()+6000, '⏰ À consommer aujourd\\'hui', 'Test : notification de péremption Sovée')"); await sleep(12000); adb("shell screencap -p /sdcard/n.png"); adb("pull /sdcard/n.png " + OUT + "/80-notification.png"); });
 await step("sauvegarde (sélecteur de fichier)", async () => { await ev("Android.saveFile('sovee-test.json','{}')", 5000); adb("shell screencap -p /sdcard/f.png"); adb("pull /sdcard/f.png " + OUT + "/81-sauvegarde.png"); adb("shell input keyevent KEYCODE_BACK"); await sleep(2000); });
