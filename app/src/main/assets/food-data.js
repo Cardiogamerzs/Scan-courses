@@ -100,7 +100,7 @@ function normFood(r) {
     nova: r.nova_group ? parseInt(r.nova_group, 10) : null,
     eco: ((r.environmental_score_grade || r.ecoscore_grade || "") + "").toLowerCase().replace(/[^a-f]/g, "") || null,
     ecos: num(r.environmental_score_score ?? r.ecoscore_score),
-    n: { kcal: num(nu["energy-kcal_100g"]), fat: num(nu.fat_100g), sat: num(nu["saturated-fat_100g"]), sug: num(nu.sugars_100g), salt: num(nu.salt_100g), fib: num(nu.fiber_100g), prot: num(nu.proteins_100g),
+    n: { kcal: num(nu["energy-kcal_100g"]), fat: num(nu.fat_100g), sat: num(nu["saturated-fat_100g"]), carb: num(nu.carbohydrates_100g), sug: num(nu.sugars_100g), salt: num(nu.salt_100g), fib: num(nu.fiber_100g), prot: num(nu.proteins_100g),
       fv: num(nu["fruits-vegetables-nuts_100g"] ?? nu["fruits-vegetables-nuts-estimate_100g"] ?? nu["fruits-vegetables-legumes-estimate-from-ingredients_100g"] ?? nu["fruits-vegetables-nuts-estimate-from-ingredients_100g"]) },
     add: r.additives_tags || [], all: r.allergens_tags || [], tr: r.traces_tags || [], ana: r.ingredients_analysis_tags || [],
     lab: r.labels_tags || [], ori: r.origins_tags || [], pack: r.packaging_tags || [],
@@ -167,6 +167,43 @@ async function localProduct(code, type) {
   if (dict) for (const k of SHARD_TAGS) if (Array.isArray(q[k])) q[k] = q[k].map(v => untag(dict, v));
   return q;
 }
+/* ---------- Base étendue (téléchargée après l'installation, servie par le téléphone sous /ext/) ---------- */
+function extShard(code) { return String(code).slice(-3).padStart(3, "0"); }
+const IMG_BASE = { food: "https://images.openfoodfacts.org/images/products/", beauty: "https://images.openbeautyfacts.org/images/products/" };
+function imgFolder(code) { return code.length >= 9 ? code.replace(/^(...)(...)(...)(.*)$/, "$1/$2/$3/$4") : code; }
+// Adresse de photo raccourcie : « ~fichier » (dossier déduit du code), « ^chemin » ou « >type^chemin »
+function packImg(code, url, type) {
+  for (const t of [type, type === "food" ? "beauty" : "food"]) {
+    const b = IMG_BASE[t]; if (!url.startsWith(b)) continue;
+    const rest = url.slice(b.length), pre = t === type ? "" : ">" + t;
+    return rest.startsWith(imgFolder(code) + "/") ? pre + "~" + rest.slice(imgFolder(code).length + 1) : pre + "^" + rest;
+  }
+  return url;
+}
+function unpackImg(code, v, type) {
+  if (!v || /^https?:/.test(v)) return v || "";
+  const m = v.match(/^>(food|beauty)(.*)$/); if (m) { type = m[1]; v = m[2]; }
+  return IMG_BASE[type] + (v[0] === "~" ? imgFolder(code) + "/" + v.slice(1) : v.slice(1));
+}
+function extInfo() {
+  try { const n = root.Android; const s = n && n.extInfo ? n.extInfo() : ""; return s ? JSON.parse(s) : null; } catch (e) { return null; }
+}
+async function extProduct(code, type) {
+  if (!cache.ext) cache.ext = { on: !!extInfo(), shard: {}, tags: {} };
+  if (!cache.ext.on) return null;
+  const s = extShard(code), key = type + s, E = cache.ext;
+  try { if (!E.shard[key]) E.shard[key] = await getData("/ext/" + type + "/" + s + ".json"); } catch (e) { E.shard[key] = {}; }
+  const p = E.shard[key][code];
+  if (!p) return null;
+  if (!E.tags[type]) E.tags[type] = getData("/ext/" + type + "/tags.json").catch(() => null);
+  const dict = await E.tags[type];
+  const q = { ...p, code, type, ext: true };
+  for (const k of SHARD_TAGS) q[k] = Array.isArray(q[k]) ? (dict ? q[k].map(v => untag(dict, v)) : q[k]) : [];
+  q.n = q.n || {}; q.img = unpackImg(code, q.img, type);
+  for (const k of ["name", "brand", "qty", "ing", "inci"]) if (q[k] == null && (type === "food" ? k !== "inci" : k !== "ing")) q[k] = "";
+  return q;
+}
+function extReset() { cache.ext = null; }
 async function loadIndex(type) {
   if (!cache.index[type]) {
     try {
@@ -184,17 +221,48 @@ async function loadIndex(type) {
 /* ---------- En ligne (si réseau) ---------- */
 const FOOD_FIELDS = "code,product_name_fr,product_name,generic_name_fr,brands,quantity,categories_tags,pnns_groups_1,pnns_groups_2,nutriscore_grade,nutriscore_score,nova_group,ecoscore_grade,ecoscore_score,environmental_score_grade,environmental_score_score,nutriments,additives_tags,allergens_tags,traces_tags,ingredients_analysis_tags,labels_tags,origins_tags,packaging_tags,ingredients_text_fr,ingredients_text,ingredients_text_en,ingredients_text_it,ingredients_text_es,ingredients_text_de,ingredients_text_nl,ingredients_text_pt,ingredients_tags,image_front_small_url,image_ingredients_url";
 const BEAUTY_FIELDS = "code,product_name,product_name_fr,brands,quantity,categories_tags,ingredients_tags,ingredients_text,ingredients_text_fr,ingredients_text_en,labels_tags,image_front_small_url";
+// État du réseau lors de la dernière recherche en ligne : "ok", "notfound" (la base a répondu) ou "offline"
+const net = { last: "ok" };
+// Lecture par le téléphone lui-même (sans les limites du navigateur intégré), en secours
+const httpWait = {};
+function nativeGet(url, ms) {
+  const N = root.Android;
+  if (!N || !N.httpGet) return Promise.reject(new Error("nonative"));
+  return new Promise((ok, ko) => {
+    const id = "fd" + Math.random().toString(36).slice(2);
+    if (!root.onHttp || !root.onHttp._fd) {
+      const chain = root.onHttp;
+      root.onHttp = (i, st, body) => { const cb = httpWait[i]; if (cb) { delete httpWait[i]; cb(st, body); } else if (chain) chain(i, st, body); };
+      root.onHttp._fd = true;
+    }
+    const t = setTimeout(() => { delete httpWait[id]; ko(new Error("timeout")); }, ms + 3000);
+    httpWait[id] = (st, body) => { clearTimeout(t); if (st >= 200 && st < 300) { try { ok(JSON.parse(body)); } catch (e) { ko(e); } } else { const e = new Error(String(st)); e.status = st; ko(e); } };
+    N.httpGet(id, url);
+  });
+}
 async function withTimeout(url, ms) {
+  // Pas de réseau il y a quelques secondes : inutile de faire attendre encore (plusieurs bases interrogées à la suite)
+  if (net.last === "offline" && Date.now() - (net.at || 0) < 8000) throw new Error("offline");
   const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
-  try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error(r.status); return await r.json(); } finally { clearTimeout(t); }
+  try {
+    const r = await fetch(url, { signal: ctl.signal });
+    if (r.status === 404) { net.last = "notfound"; const e = new Error("404"); e.status = 404; throw e; }
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json(); net.last = "ok"; return j;
+  } catch (e) {
+    if (e.status === 404) throw e;
+    // Réponse refusée par le navigateur intégré, ou coupure : on réessaie une fois par le téléphone lui-même
+    try { const j = await nativeGet(url, ctl.signal.aborted ? 6000 : ms); net.last = "ok"; return j; }
+    catch (e2) { net.last = e2.status === 404 ? "notfound" : e2.status ? "ok" : "offline"; net.at = Date.now(); throw e2; }
+  } finally { clearTimeout(t); }
 }
 async function onlineProduct(code) {
   try {
-    const j = await withTimeout("https://world.openfoodfacts.org/api/v2/product/" + encodeURIComponent(code) + ".json?fields=" + FOOD_FIELDS, 8000);
+    const j = await withTimeout("https://world.openfoodfacts.org/api/v2/product/" + encodeURIComponent(code) + ".json?fields=" + FOOD_FIELDS, 10000);
     if (j && j.status === 1 && j.product) return normFood({ ...j.product, code });
   } catch (e) {}
   try {
-    const j = await withTimeout("https://world.openbeautyfacts.org/api/v2/product/" + encodeURIComponent(code) + ".json?fields=" + BEAUTY_FIELDS, 8000);
+    const j = await withTimeout("https://world.openbeautyfacts.org/api/v2/product/" + encodeURIComponent(code) + ".json?fields=" + BEAUTY_FIELDS, 10000);
     if (j && j.status === 1 && j.product) return normBeauty({ ...j.product, code });
   } catch (e) {}
   return null;
@@ -259,9 +327,13 @@ function setUserInci(code, text, name) { const m = userInci(); if (text) m[code]
 const UFOOD_KEY = "sc-userfood";
 function userFood() { try { return JSON.parse(localStorage.getItem(UFOOD_KEY)) || {}; } catch (e) { return {}; } }
 function setUserFood(code, f) { const m = userFood(); if (f) m[code] = f; else delete m[code]; try { localStorage.setItem(UFOOD_KEY, JSON.stringify(m)); } catch (e) {} }
+// Photo du produit prise par l'utilisateur (fichier gardé sur le téléphone, servi sous /docs/)
+const UIMG_KEY = "sc-userimg";
+function userImg() { try { return JSON.parse(localStorage.getItem(UIMG_KEY)) || {}; } catch (e) { return {}; } }
+function setUserImg(code, name) { const m = userImg(); if (name) m[code] = name; else delete m[code]; try { localStorage.setItem(UIMG_KEY, JSON.stringify(m)); } catch (e) {} }
 function userFoodProduct(code, f) {
   const nu = {}, n = f.n || {};
-  [["kcal", "energy-kcal_100g"], ["fat", "fat_100g"], ["sat", "saturated-fat_100g"], ["sug", "sugars_100g"], ["salt", "salt_100g"], ["fib", "fiber_100g"], ["prot", "proteins_100g"]]
+  [["kcal", "energy-kcal_100g"], ["fat", "fat_100g"], ["sat", "saturated-fat_100g"], ["carb", "carbohydrates_100g"], ["sug", "sugars_100g"], ["salt", "salt_100g"], ["fib", "fiber_100g"], ["prot", "proteins_100g"]]
     .forEach(([k, o]) => { if (n[k] != null && n[k] !== "") nu[o] = n[k]; });
   const p = normFood({ code, product_name: f.name || "", brands: f.brand || "", quantity: f.qty || "", nutriments: nu, categories_tags: f.drink ? ["en:beverages"] : [] });
   p.drink = f.drink ? 1 : 0; p.userFood = true; p.ing = "";
@@ -360,18 +432,20 @@ function finish(p, code) {
     const a = additivesInText(p.ing);
     if (a.length) p = { ...p, add: a, addFromText: true };
   }
+  // Photo prise par l'utilisateur (produit ajouté à la main, ou fiche sans photo)
+  if (!p.img) { const ui = userImg()[p.code] || userImg()[code]; if (ui) p = { ...p, img: "/docs/" + ui, userImg: true }; }
   return p;
 }
 async function foodOnline(code) {
   try {
-    const j = await withTimeout("https://world.openfoodfacts.org/api/v2/product/" + encodeURIComponent(code) + ".json?fields=" + FOOD_FIELDS, 8000);
+    const j = await withTimeout("https://world.openfoodfacts.org/api/v2/product/" + encodeURIComponent(code) + ".json?fields=" + FOOD_FIELDS, 10000);
     if (j && j.status === 1 && j.product) return normFood({ ...j.product, code });
   } catch (e) {}
   return null;
 }
 async function beautyOnline(code) {
   try {
-    const j = await withTimeout("https://world.openbeautyfacts.org/api/v2/product/" + encodeURIComponent(code) + ".json?fields=" + BEAUTY_FIELDS, 8000);
+    const j = await withTimeout("https://world.openbeautyfacts.org/api/v2/product/" + encodeURIComponent(code) + ".json?fields=" + BEAUTY_FIELDS, 10000);
     if (j && j.status === 1 && j.product) return normBeauty({ ...j.product, code });
   } catch (e) {}
   return null;
@@ -382,6 +456,7 @@ async function findProduct(code) {
   let p = null;
   for (const c of variants) { p = await localProduct(c, "food"); if (p) break; }
   if (!p) for (const c of variants) { p = await localProduct(c, "beauty"); if (p) break; }
+  if (!p) for (const c of variants) { p = await extProduct(c, "food") || await extProduct(c, "beauty"); if (p) break; }
   if (!p) { const s = seenGet(); for (const c of variants) if (s[c]) { p = s[c]; break; } }
   if (!p) { p = await onlineProduct(code); if (p) seenPut(p); }
   // Un « aliment » qui est en fait un cosmétique : on cherche d'abord sa vraie fiche dans Open Beauty Facts
@@ -415,5 +490,5 @@ async function searchLocal(q, limit = 60) {
   return out;
 }
 
-root.FoodData = { eCodes, additivesInText, normPet, petOnline, STORES, storeKeys, setUserInci, userInci, setUserFood, userFood, looksNonFood, looksFood, asBeauty, RANK_FOOD, RANK_BEAUTY, rankGroup, normFood, normBeauty, indexRow, rowAsProduct, findProduct, localProduct, loadIndex, onlineSearch, searchLocal, seenPut, shardOf, norm };
+root.FoodData = { userImg, setUserImg, net, extShard, packImg, unpackImg, extInfo, extProduct, extReset, eCodes, additivesInText, normPet, petOnline, STORES, storeKeys, setUserInci, userInci, setUserFood, userFood, looksNonFood, looksFood, asBeauty, RANK_FOOD, RANK_BEAUTY, rankGroup, normFood, normBeauty, indexRow, rowAsProduct, findProduct, localProduct, loadIndex, onlineSearch, searchLocal, seenPut, shardOf, norm };
 })(typeof window !== "undefined" ? window : globalThis);

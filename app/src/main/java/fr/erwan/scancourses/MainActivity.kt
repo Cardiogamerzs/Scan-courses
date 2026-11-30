@@ -62,6 +62,10 @@ import kotlin.concurrent.thread
 import java.util.UUID
 
 class MainActivity : AppCompatActivity() {
+    companion object {
+        /** Base étendue (publiée chaque semaine par la fabrication de l'appli). */
+        const val EXT_URL = "https://github.com/Cardiogamerzs/Scan-courses/releases/download/base-produits/sovee-base.zip"
+    }
 
     private lateinit var web: WebView
     private lateinit var root: FrameLayout
@@ -99,6 +103,37 @@ class MainActivity : AppCompatActivity() {
     private val ocrGallery = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) runOcr(uri) else sendOcr(null, "cancel")
     }
+    // Photo d'un produit absent des bases (face avant) : gardée sur le téléphone, et ses plus gros textes lus (nom, marque)
+    private var prodUri: Uri? = null
+    private val prodCamera = registerForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val uri = prodUri
+        if (ok && uri != null) productShot(uri) else sendProduct(null, null)
+    }
+    private val prodGallery = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) productShot(uri) else sendProduct(null, null)
+    }
+    private fun sendProduct(name: String?, lines: String?) {
+        js("window.onProductPhoto && window.onProductPhoto(" + (if (name == null) "null" else JSONObject.quote(name)) + "," + (lines ?: "[]") + ")")
+    }
+    private fun productShot(uri: Uri) {
+        val name = saveImage(uri, 900f)
+        if (name == null) { sendProduct(null, null); return }
+        try {
+            TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(InputImage.fromFilePath(this, Uri.fromFile(File(docsDir, name))))
+                .addOnSuccessListener { res ->
+                    // Les lignes écrites le plus gros d'abord : souvent la marque et le nom du produit
+                    val lines = res.textBlocks.flatMap { it.lines }.filter { it.boundingBox != null && it.text.trim().length >= 2 }
+                        .sortedByDescending { it.boundingBox!!.height() }.take(6).map { it.text.trim() }
+                    sendProduct(name, JSONArray(lines).toString())
+                }
+                .addOnFailureListener { sendProduct(name, null) }
+        } catch (e: Exception) { sendProduct(name, null) }
+    }
+
+    // Base étendue des produits (téléchargée après l'installation, hors APK) : servie sous /ext/
+    private val extDir by lazy { File(filesDir, "ext").apply { mkdirs() } }
+    private val extPool = Executors.newSingleThreadExecutor()
+    @Volatile private var extBusy = false
     // Sauvegarde et restauration (fichier JSON choisi par l'utilisateur)
     private var saveText: String? = null
     private val saveDoc = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -128,14 +163,33 @@ class MainActivity : AppCompatActivity() {
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); takeAction(intent) }
 
-    private fun sendOcr(text: String?, err: String?) {
-        js("window.onOcr && window.onOcr(" + (if (text == null) "null" else JSONObject.quote(text)) + "," + (if (err == null) "null" else JSONObject.quote(err)) + ")")
+    private fun sendOcr(text: String?, err: String?, rows: String? = null) {
+        js("window.onOcr && window.onOcr(" + (if (text == null) "null" else JSONObject.quote(text)) + "," + (if (err == null) "null" else JSONObject.quote(err)) + "," + (if (rows == null) "null" else JSONObject.quote(rows)) + ")")
+    }
+    /** Texte remis en lignes de tableau : les morceaux à la même hauteur sont réunis de gauche à droite
+     *  (le tableau nutritionnel est souvent lu colonne par colonne). */
+    private fun ocrRows(res: com.google.mlkit.vision.text.Text): String {
+        val lines = res.textBlocks.flatMap { it.lines }.filter { it.boundingBox != null }
+        if (lines.isEmpty()) return ""
+        val sorted = lines.sortedBy { it.boundingBox!!.exactCenterY() }
+        val rows = mutableListOf<MutableList<com.google.mlkit.vision.text.Text.Line>>()
+        for (l in sorted) {
+            val b = l.boundingBox!!
+            val row = rows.lastOrNull()
+            if (row != null) {
+                val rb = row.first().boundingBox!!
+                val tol = minOf(b.height(), rb.height()) * 0.6f
+                if (Math.abs(b.exactCenterY() - row.map { it.boundingBox!!.exactCenterY() }.average().toFloat()) <= tol) { row.add(l); continue }
+            }
+            rows.add(mutableListOf(l))
+        }
+        return rows.joinToString("\n") { r -> r.sortedBy { it.boundingBox!!.left }.joinToString("  ") { it.text } }
     }
     private fun runOcr(uri: Uri) {
         try {
             val image = InputImage.fromFilePath(this, uri)
             TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(image)
-                .addOnSuccessListener { res -> sendOcr(res.text, if (res.text.isBlank()) "empty" else null) }
+                .addOnSuccessListener { res -> sendOcr(res.text, if (res.text.isBlank()) "empty" else null, try { ocrRows(res) } catch (e: Exception) { null }) }
                 .addOnFailureListener { e -> sendOcr(null, e.message ?: "error") }
         } catch (e: Exception) {
             sendOcr(null, e.message ?: "error")
@@ -175,6 +229,7 @@ class MainActivity : AppCompatActivity() {
         // sont servis depuis une adresse https locale.
         val loader = WebViewAssetLoader.Builder()
             .addPathHandler("/docs/", WebViewAssetLoader.InternalStoragePathHandler(this, docsDir))
+            .addPathHandler("/ext/", WebViewAssetLoader.InternalStoragePathHandler(this, extDir))
             .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
 
@@ -319,6 +374,48 @@ class MainActivity : AppCompatActivity() {
 
     private fun js(code: String) = runOnUiThread { web.evaluateJavascript(code, null) }
 
+    private fun downloadExt() {
+        val tmp = File(filesDir, "ext-dl.zip")
+        val c = URL(EXT_URL).openConnection() as HttpURLConnection
+        c.connectTimeout = 20000; c.readTimeout = 60000
+        c.setRequestProperty("User-Agent", "Sovee-Android/1.0")
+        if (c.responseCode !in 200..299) throw Exception("HTTP " + c.responseCode)
+        val total = c.contentLengthLong
+        var got = 0L; var last = -1
+        c.inputStream.use { input ->
+            FileOutputStream(tmp).use { out ->
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    val n = input.read(buf); if (n < 0) break
+                    out.write(buf, 0, n); got += n
+                    val pct = if (total > 0) (got * 90 / total).toInt() else -2
+                    if (pct != last && pct >= 0) { last = pct; js("window.onExt && window.onExt($pct,null)") }
+                }
+            }
+        }
+        c.disconnect()
+        // Décompression dans un dossier neuf, puis remplacement de l'ancienne base d'un coup
+        val fresh = File(filesDir, "ext-new"); fresh.deleteRecursively(); fresh.mkdirs()
+        val root = fresh.canonicalPath + File.separator
+        java.util.zip.ZipInputStream(tmp.inputStream().buffered()).use { zin ->
+            while (true) {
+                val e = zin.nextEntry ?: break
+                val f = File(fresh, e.name)
+                if (!f.canonicalPath.startsWith(root)) continue
+                if (e.isDirectory) { f.mkdirs(); continue }
+                f.parentFile?.mkdirs()
+                FileOutputStream(f).use { zin.copyTo(it) }
+            }
+        }
+        tmp.delete()
+        if (!File(fresh, "info.json").exists()) { fresh.deleteRecursively(); throw Exception("archive incomplète") }
+        js("window.onExt && window.onExt(95,null)")
+        val old = File(filesDir, "ext-old"); old.deleteRecursively()
+        extDir.renameTo(old)
+        if (!fresh.renameTo(extDir)) throw Exception("installation")
+        old.deleteRecursively()
+    }
+
     private fun sendScan(text: String?, formatOrError: String) {
         js("window.onNativeScan && window.onNativeScan(" + JSONObject.quote(text ?: "") + "," + JSONObject.quote(formatOrError) + ")")
     }
@@ -329,9 +426,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Copie une page scannée dans le stockage privé de l'appli, réduite à 1800 px max. */
-    private fun saveImage(uri: Uri): String? = try {
+    private fun saveImage(uri: Uri, maxSide: Float = 1800f): String? = try {
         val src = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return null
-        val scale = minOf(1f, 1800f / maxOf(src.width, src.height))
+        val scale = minOf(1f, maxSide / maxOf(src.width, src.height))
         val bmp = if (scale < 1f) Bitmap.createScaledBitmap(src, (src.width * scale).toInt(), (src.height * scale).toInt(), true) else src
         val name = UUID.randomUUID().toString() + ".jpg"
         FileOutputStream(File(docsDir, name)).use { bmp.compress(Bitmap.CompressFormat.JPEG, 88, it) }
@@ -574,6 +671,42 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+
+        /** Photo de la face avant d'un produit (ou depuis la galerie) ; résultat par window.onProductPhoto(nom du fichier, [gros textes]). */
+        @JavascriptInterface
+        fun productPhoto(fromGallery: Boolean) {
+            runOnUiThread {
+                try {
+                    if (fromGallery) prodGallery.launch("image/*")
+                    else {
+                        val dir = File(cacheDir, "shots").apply { mkdirs() }
+                        val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", File(dir, "prod.jpg"))
+                        prodUri = uri
+                        prodCamera.launch(uri)
+                    }
+                } catch (e: Exception) { sendProduct(null, null) }
+            }
+        }
+
+        /** Base étendue déjà sur le téléphone ? Renvoie son info.json (date, nombre de produits) ou "". */
+        @JavascriptInterface
+        fun extInfo(): String = try { File(extDir, "info.json").takeIf { it.exists() }?.readText() ?: "" } catch (e: Exception) { "" }
+
+        /** Télécharge la base étendue (Releases GitHub du projet) ; avancement par window.onExt(pourcentage, erreur). */
+        @JavascriptInterface
+        fun extDownload() {
+            if (extBusy) return
+            extBusy = true
+            extPool.execute {
+                val err = try { downloadExt(); null } catch (e: Exception) { e.message ?: "erreur" }
+                extBusy = false
+                js("window.onExt && window.onExt(" + (if (err == null) "100,null" else "-1," + JSONObject.quote(err)) + ")")
+            }
+        }
+
+        /** Supprime la base étendue (place libérée). */
+        @JavascriptInterface
+        fun extDelete() { if (!extBusy) { extDir.deleteRecursively(); extDir.mkdirs() } }
 
         /** Couleur des barres système assortie au fond choisi. */
         /** Scan d'assiette : le modèle de reconnaissance des plats est-il déjà sur le téléphone ? */

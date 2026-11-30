@@ -129,6 +129,33 @@ function tabbar() {
 }
 
 /* Onglet Scanner */
+/* Base complète hors ligne : téléchargée une fois (Wi-Fi conseillé), sans alourdir l'APK */
+let extPct = null;
+function extCard(short) {
+  const info = D.extInfo(), box = h("div", { className: "extbox" });
+  const bar = h("div", { className: "extbar" }, h("i")), msg = h("p");
+  const fill = () => {
+    box.textContent = "";
+    const inf = D.extInfo(), nb = inf ? (inf.food + inf.beauty).toLocaleString("fr-FR") : "";
+    box.append(h("b", { textContent: "📦 " + t(inf ? "ext_haveTitle" : "ext_title") }));
+    msg.textContent = inf ? t("ext_have", nb, inf.date.split("-").reverse().join("/")) : t(short ? "ext_short" : "ext_txt");
+    box.append(msg);
+    if (extPct != null) { bar.firstChild.style.width = Math.max(3, extPct) + "%"; box.append(bar, h("p", { textContent: extPct >= 95 ? t("ext_install") : t("ext_loading", extPct) })); return; }
+    const dl = h("button", { type: "button", className: "btn " + (inf ? "" : "primary"), textContent: inf ? "🔄 " + t("ext_update") : "⬇️ " + t("ext_get") });
+    dl.onclick = () => { extPct = 0; fill(); NATIVE.extDownload(); };
+    const row = h("div", { className: "row" }, dl);
+    if (inf && !short) { const del = h("button", { type: "button", className: "btn", textContent: "🗑️ " + t("ext_del") }); del.onclick = () => { NATIVE.extDelete(); D.extReset(); fill(); toast(t("ext_deleted")); }; row.append(del); }
+    box.append(row);
+  };
+  window.onExt = (pct, err) => {
+    if (err) { extPct = null; toast("😕 " + t("ext_fail")); }
+    else if (pct >= 100) { extPct = null; D.extReset(); toast("🎉 " + t("ext_done")); if (current && current.missing && ctx.view() === "product") { openProduct(current.code); return; } }
+    else extPct = pct;
+    if (box.isConnected) fill();
+  };
+  fill();
+  return box;
+}
 function tabScan(body) {
   const big = h("button", { type: "button", className: "bigscan" });
   if (root.SoveeMascot) big.insertAdjacentHTML("afterbegin", root.SoveeMascot.img(72));
@@ -146,6 +173,7 @@ function tabScan(body) {
     const list = h("div", { className: "plist" }); history.slice(0, 5).forEach(x => list.append(productRow(x, { score: x.score, when: x.t }))); body.append(list);
   }
   const prof = h("p", { className: "notice" }); prof.textContent = t("f_profileIs", t("preset_" + F.preset)); body.append(prof);
+  if (NATIVE && NATIVE.extDownload && !D.extInfo()) body.append(extCard(true));
 }
 function scanBarcode(ok, fail) {
   if (NATIVE) {
@@ -242,7 +270,7 @@ async function openProduct(code, hint) {
   productTab = "health"; go("product");
   const p = await D.findProduct(code);
   if (!p) {
-    current = { missing: true, code }; if (ctx.view() === "product") ctx.render();
+    current = { missing: true, code, offline: D.net && D.net.last === "offline" }; if (ctx.view() === "product") ctx.render();
     // Produit inconnu partout : peut-être déjà ajouté (et validé) par d'autres utilisateurs de Sovée
     if (window.Community && Community.enabled() && await Community.refresh(code) && current && current.missing && current.code === code) {
       const q = await D.findProduct(code); if (q && current.code === code) { current = q; addHistory(q, scoreOf(q)); if (ctx.view() === "product") ctx.render(); }
@@ -264,8 +292,14 @@ VIEWS.product = rootEl => {
   rootEl.append(wrap);
   if (!p || p.loading) { wrap.append(h("header", {}, header(p && p.name || t("f_loading"), { back: true })), h("p", { className: "sub", textContent: t("f_looking") })); return; }
   if (p.missing) {
-    wrap.append(h("header", {}, header(t("f_unknown"), { back: true })),
-      h("div", { className: "soon" }, h("p", { textContent: t("f_unknownTxt", p.code), style: "margin:0" })));
+    wrap.append(h("header", {}, header(t("f_unknown"), { back: true })));
+    if (p.offline) {
+      // Pas de réseau : le produit existe peut-être en ligne, on propose de réessayer
+      const again = h("button", { type: "button", className: "btn primary", textContent: "🔄 " + t("ext_retry") });
+      again.onclick = () => openProduct(p.code);
+      wrap.append(h("div", { className: "netbox" }, h("b", { textContent: "📶 " + t("ext_offTitle") }), h("p", { textContent: t("ext_offTxt", p.code) }), again));
+    } else wrap.append(h("div", { className: "soon" }, h("p", { textContent: t("f_unknownTxt", p.code), style: "margin:0" })));
+    if (D.extInfo && !D.extInfo() && NATIVE && NATIVE.extDownload) wrap.append(extCard(true));
     // Aliment ou cosmétique : l'utilisateur choisit et complète la fiche lui-même
     const food = h("button", { type: "button", className: "btn primary full", textContent: "🍎 " + t("uf_isFood") });
     food.onclick = () => foodEditor(p.code);
@@ -744,7 +778,18 @@ function inciEditor(code, name, initial, askName, brand, food) {
     sh.append(h("h2", { textContent: t("u_inciTitle") }), h("p", { className: "sub", textContent: t("u_inciHelp") }));
     let nameIn = null;
     if (askName) { nameIn = h("input", { type: "text", value: name || "", placeholder: t("u_namePh") }); sh.append(h("div", { className: "f" }, nameIn)); }
-    let ocrText = "";
+    let ocrText = "", img = "";
+    // Photo de la face avant (cosmétique inconnu) : la fiche aura son image
+    if (askName && NATIVE && NATIVE.productPhoto) {
+      const pb = h("button", { type: "button", className: "ptile", style: "width:100%;min-height:96px;margin-bottom:10px" }, h("span", { className: "pti", textContent: "🧴" }), h("b", { textContent: t("ph_prod") }), h("small", { textContent: t("ph_prodSub") }));
+      pb.onclick = () => NATIVE.productPhoto(false);
+      window.onProductPhoto = (name, lines) => {
+        if (!name) return;
+        img = name; pb.classList.add("done", "hasimg"); pb.style.backgroundImage = "url('/docs/" + name + "')";
+        if (nameIn && !nameIn.value.trim() && lines && lines.length) nameIn.value = lines.slice(0, 2).join(" ").replace(/\s+/g, " ").trim().slice(0, 60);
+      };
+      sh.append(pb);
+    }
     const ta = h("textarea", { rows: 7, value: initial || "", placeholder: food ? "Sucre, huile de palme, noisettes 13 %, lait écrémé en poudre, émulsifiant : lécithines (E322)…" : "Aqua, Glycerin, Cetearyl Alcohol, Parfum…" });
     const status = h("p", { className: "sub" });
     if (NATIVE && NATIVE.ocrPhoto) {
@@ -781,6 +826,7 @@ function inciEditor(code, name, initial, askName, brand, food) {
       const txt = cleanInci(ta.value);
       if ((txt.match(/,/g) || []).length < 2) { status.textContent = t("u_tooShort"); return; }
       D.setUserInci(code, txt, nameIn ? nameIn.value.trim() : name);
+      if (img) D.setUserImg(code, img);
       if (C && share.checked) shareIng(C, code, txt, ocrText, nameIn ? nameIn.value.trim() : name);
       closeSheet(); openProduct(code);
     };
@@ -800,64 +846,144 @@ function shareIng(C, code, txt, ocrText, name) {
     if (current && current.code === code && ctx.view() === "product") ctx.render();
   });
 }
-/* Valeurs nutritionnelles lues sur la photo du tableau (pour 100 g / 100 ml : première valeur de chaque ligne) */
-function parseNutrition(raw) {
-  const x = (raw || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/(\d),(\d)/g, "$1.$2").replace(/\s+/g, " ");
+/* Valeurs nutritionnelles lues sur la photo du tableau (pour 100 g / 100 ml : première valeur de chaque ligne).
+   `rows` : le texte remis en lignes de tableau par le téléphone (étiquette et valeurs sur la même ligne). */
+const NUT_KEYS = [["sat", /satur/], ["sug", /\bsucres?\b|\bsugars?\b/], ["carb", /glucides?|carbohydrates?|hydrates de carbone/], ["fat", /mati?eres? grasses|lipides|graisses|\bfat\b/],
+  ["fib", /fibres?/], ["prot", /prot[eé]ines?|proteins?/], ["salt", /\bsel\b|\bsalt\b/], ["kcal", /energie|energy|valeur energ|kcal|\bkj\b/]];
+function nutNumbers(line) {
+  const x = line.replace(/(pour|per|pro|par)\s*100\s*(g|ml)\b/g, " ").replace(/\b100\s*(g|ml)\b/g, " ").replace(/\d+(?:\.\d+)?\s*%/g, " ");
+  return [...x.matchAll(/(\d+(?:\.\d+)?)\s*(kcal|kj|mg|g)?/g)].map(m => ({ v: parseFloat(m[1]), u: m[2] || "" }));
+}
+function nutKcal(line, nums) {
+  const k = line.match(/(\d+(?:\.\d+)?)\s*kcal/); if (k) return parseFloat(k[1]);
+  if (/kj\s*\/\s*kcal/.test(line)) { const m = line.match(/(\d+(?:\.\d+)?)\s*(?:kj)?\s*\/\s*(\d+(?:\.\d+)?)/); if (m) return parseFloat(m[2]); }
+  const j = line.match(/(\d+(?:\.\d+)?)\s*kj/); if (j) return Math.round(parseFloat(j[1]) / 4.184);
+  return nums.length ? nums[0].v : null;
+}
+function parseNutrition(raw, rows) {
+  const clean = s => (s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/(\d),(\d)/g, "$1.$2").replace(/(\d)\s?[oO](?=\s*g\b)/g, "$10");
   const out = {};
-  const grab = (k, re) => { const m = x.match(re); if (m) { const v = parseFloat(m[1]); if (!isNaN(v) && v < 1000) out[k] = v; } };
-  grab("kcal", /(\d+(?:\.\d+)?)\s*kcal/);
-  grab("sat", /(?:dont |of which )?(?:acides gras )?satur\w*[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
-  grab("fat", /(?:matieres grasses|lipides|graisses|fat)\b(?! satur)[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
-  grab("sug", /(?:dont |of which )?sucres?\b[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
-  grab("fib", /fibres?(?: alimentaires)?[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
-  grab("prot", /proteines?[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
-  grab("salt", /\bsel\b[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
+  const ok = (k, v) => v != null && !isNaN(v) && v >= 0 && (k === "kcal" ? v <= 950 : v <= 100);
+  const lines = clean(rows || raw).split(/\n+/).map(l => l.trim()).filter(Boolean);
+  const pending = []; // étiquettes sans valeur : les chiffres viennent plus bas, dans le même ordre (lecture colonne par colonne)
+  for (const line of lines) {
+    const key = (NUT_KEYS.find(([, re]) => re.test(line)) || [])[0];
+    const nums = nutNumbers(line);
+    if (key) {
+      if (out[key] != null) continue;
+      if (pending.includes(key)) { if (nums.length) { const v = key === "kcal" ? nutKcal(line, nums) : nums[0].v; if (ok(key, v)) { out[key] = v; pending.splice(pending.indexOf(key), 1); } } continue; }
+      const v = key === "kcal" ? nutKcal(line, nums) : nums.length ? (nums[0].u === "mg" ? nums[0].v / 1000 : nums[0].v) : null;
+      if (ok(key, v)) out[key] = v; else if (!nums.length || (key === "kcal" && !/\d/.test(line.replace(/kj|kcal/g, "")))) pending.push(key);
+      continue;
+    }
+    if (pending.length && nums.length) { const k = pending.shift(), v = k === "kcal" ? nutKcal(line, nums) : nums[0].u === "mg" ? nums[0].v / 1000 : nums[0].v; if (ok(k, v)) out[k] = v; }
+  }
+  // Secours : lecture « à plat » de l'ancien format
+  if (Object.keys(out).length < 3 && rows) { const flat = parseNutrition(raw); Object.keys(flat).forEach(k => { if (out[k] == null) out[k] = flat[k]; }); }
+  if (!rows) {
+    const x = clean(raw).replace(/\s+/g, " ");
+    const grab = (k, re) => { if (out[k] != null) return; const m = x.match(re); if (m) { const v = parseFloat(m[1]); if (ok(k, v)) out[k] = v; } };
+    grab("kcal", /(\d+(?:\.\d+)?)\s*kcal/);
+    grab("sat", /satur\w*[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
+    grab("fat", /(?:matieres grasses|lipides|graisses|fat)\b(?! satur)[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
+    grab("carb", /(?:glucides|carbohydrates?)[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
+    grab("sug", /sucres?\b[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
+    grab("fib", /fibres?(?: alimentaires)?[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
+    grab("prot", /proteines?[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
+    grab("salt", /\bsel\b[^0-9<]*<?\s*(\d+(?:\.\d+)?)/);
+  }
+  // Cohérence : les « dont » ne dépassent pas leur total
+  if (out.sat != null && out.fat != null && out.sat > out.fat) delete out.sat;
+  if (out.sug != null && out.carb != null && out.sug > out.carb) delete out.sug;
   return out;
 }
-/* Fiche d'un aliment absent de toutes les bases : nom, valeurs nutritionnelles et composition (photo ou saisie) */
+/* 3 photos pour remplir une fiche : produit (face avant), ingrédients, tableau nutritionnel.
+   Chaque tuile se coche quand la photo est lue ; les champs en dessous se remplissent tout seuls. */
+function photoTiles(sh, defs, status) {
+  const native = NATIVE && NATIVE.ocrPhoto;
+  if (!native) return null;
+  let gallery = false, waiting = null;
+  const grid = h("div", { className: "ptiles" });
+  const tiles = {};
+  defs.forEach(d => {
+    const b = h("button", { type: "button", className: "ptile" + (d.done ? " done" : "") },
+      h("span", { className: "pti", textContent: d.icon }), h("b", { textContent: d.label }), h("small", { textContent: d.sub }));
+    if (d.thumb) { b.style.backgroundImage = "url('" + d.thumb + "')"; b.classList.add("hasimg"); }
+    b.onclick = () => { waiting = d.key; status.textContent = d.key === "prod" ? "📸 " + t("ph_shoot") : t("u_reading"); d.shoot(gallery); };
+    tiles[d.key] = b; grid.append(b);
+  });
+  const gal = h("input", { type: "checkbox" });
+  gal.onchange = () => { gallery = gal.checked; };
+  sh.append(h("h3", { className: "sect", textContent: "📸 " + t("ph_title") }), h("p", { className: "sub", textContent: t("ph_help") }), grid,
+    h("label", { className: "toggle small" }, h("span", { textContent: "🖼️ " + t("ph_gallery") }), gal));
+  return {
+    done(key, thumb) { const b = tiles[key]; if (!b) return; b.classList.add("done"); if (thumb) { b.style.backgroundImage = "url('" + thumb + "')"; b.classList.add("hasimg"); } },
+    waiting: () => waiting
+  };
+}
+/* Fiche d'un aliment absent de toutes les bases : 3 photos (ou saisie), puis vérification */
 function foodEditor(code, p) {
   const uf = D.userFood()[code] || {}, ui = D.userInci()[code];
+  let img = uf.img || D.userImg()[code] || "";
   openSheet(sh => {
-    sh.append(h("h2", { textContent: "🍎 " + t("uf_title") }), h("p", { className: "sub", textContent: t("uf_help") }));
+    sh.append(h("h2", { textContent: "🍎 " + t("uf_title") }));
+    const status = h("p", { className: "sub phstatus" });
     const inp = (ph, v, type) => h("input", { type: type || "text", value: v == null ? "" : v, placeholder: ph });
     const nameIn = inp(t("uf_name"), uf.name || p && p.name || ""), brandIn = inp(t("uf_brand"), uf.brand || p && p.brand || ""), qtyIn = inp(t("uf_qty"), uf.qty || p && p.qty || "");
     const drink = h("input", { type: "checkbox", checked: !!uf.drink });
-    sh.append(h("div", { className: "f" }, nameIn), h("div", { className: "f" }, brandIn), h("div", { className: "f" }, qtyIn),
-      h("label", { className: "toggle" }, h("span", { textContent: "🥤 " + t("uf_drink") }), drink));
-    // Valeurs nutritionnelles
-    const status = h("p", { className: "sub" });
-    let ocrMode = "", ocrText = "";
     const n0 = uf.n || {}, nIn = {};
     const grid = h("div", { className: "nutgrid", style: "display:grid;grid-template-columns:1fr 1fr;gap:8px" });
-    ["kcal", "fat", "sat", "sug", "salt", "fib", "prot"].forEach(k => {
+    ["kcal", "fat", "sat", "carb", "sug", "fib", "prot", "salt"].forEach(k => {
       nIn[k] = h("input", { type: "number", inputMode: "decimal", step: "any", min: "0", value: n0[k] == null ? "" : n0[k], placeholder: k === "kcal" ? "kcal" : "g" });
-      grid.append(h("label", { className: "f", style: "margin:0" }, h("small", { textContent: t(k === "sug" ? "n_sugar" : "n_" + k) }), nIn[k]));
+      grid.append(h("label", { className: "f", style: "margin:0" }, h("small", { textContent: k === "carb" ? t("ph_carb") : t(k === "sug" ? "n_sugar" : "n_" + k) }), nIn[k]));
     });
-    sh.append(h("h3", { className: "sect", textContent: "📊 " + t("uf_nutTitle") }), h("p", { className: "sub", textContent: t("uf_nutHelp") }));
-    // Composition
     const ta = h("textarea", { rows: 5, value: ui && ui.n !== "@off-photo" ? ui.t : "", placeholder: "Sucre, huile de palme, noisettes 13 %, lait écrémé en poudre, émulsifiant : lécithines (E322)…" });
-    if (NATIVE && NATIVE.ocrPhoto) {
-      window.onOcr = (text, err) => {
-        if (!(text && text.trim())) { status.textContent = err === "cancel" ? "" : t("u_ocrFail"); return; }
-        if (ocrMode === "nut") {
-          const v = parseNutrition(text), ks = Object.keys(v);
-          ks.forEach(k => { nIn[k].value = v[k]; });
-          status.textContent = ks.length ? "✓ " + t("uf_nutRead", ks.length) : t("uf_nutFail");
-        } else { ta.value = ocrText = cleanInci(text); status.textContent = "✓ " + t("u_ocrOk"); }
+    const chips = h("div", { className: "phchips" });
+    let ocrText = "";
+    // Textes écrits en gros sur la face avant : on les propose pour le nom et la marque
+    const showChips = lines => {
+      chips.textContent = "";
+      const words = (lines || []).map(x => x.replace(/\s+/g, " ").trim()).filter(x => x.length >= 2 && x.length <= 40 && !/^\d+([.,]\d+)?\s*(g|kg|ml|cl|l)?$/i.test(x));
+      if (!words.length) return;
+      chips.append(h("small", { textContent: t("ph_chips") }));
+      words.forEach(w => {
+        const c = h("button", { type: "button", className: "chip phchip", textContent: w });
+        c.onclick = () => { const v = nameIn.value.trim(); nameIn.value = v ? v + " " + w : w; c.disabled = true; };
+        chips.append(c);
+      });
+      const q = (lines || []).join(" ").match(/\b(\d+(?:[.,]\d+)?)\s?(g|kg|ml|cl|l)\b/i);
+      if (q && !qtyIn.value) qtyIn.value = q[1] + " " + q[2].toLowerCase();
+    };
+    const tiles = photoTiles(sh, [
+      { key: "prod", icon: "🥫", label: t("ph_prod"), sub: t("ph_prodSub"), done: !!img, thumb: img ? "/docs/" + img : "", shoot: g => NATIVE.productPhoto ? NATIVE.productPhoto(g) : NATIVE.takePhoto() },
+      { key: "ing", icon: "🧾", label: t("ph_ing"), sub: t("ph_ingSub"), done: !!(ui && ui.t), shoot: g => NATIVE.ocrPhoto(g) },
+      { key: "nut", icon: "📊", label: t("ph_nut"), sub: t("ph_nutSub"), done: Object.keys(n0).length > 0, shoot: g => NATIVE.ocrPhoto(g) }
+    ], status);
+    if (tiles) {
+      window.onProductPhoto = (name, lines) => {
+        if (!name) { status.textContent = ""; return; }
+        img = name; tiles.done("prod", "/docs/" + name);
+        if (!nameIn.value.trim() && lines && lines.length) nameIn.value = lines.slice(0, 2).join(" ").replace(/\s+/g, " ").trim().slice(0, 60);
+        showChips(lines); status.textContent = "✓ " + t("ph_prodOk");
       };
-      const nutCam = h("button", { type: "button", className: "btn", textContent: "📷 " + t("uf_nutPhoto") });
-      nutCam.onclick = () => { ocrMode = "nut"; status.textContent = t("u_reading"); NATIVE.ocrPhoto(false); };
-      sh.append(h("div", { className: "row" }, nutCam));
+      window.onPhoto = name => { if (name) window.onProductPhoto(name, []); else status.textContent = ""; };
+      window.onOcr = (text, err, rows) => {
+        const mode = tiles.waiting();
+        if (!(text && text.trim())) { status.textContent = err === "cancel" ? "" : t("u_ocrFail"); return; }
+        if (mode === "nut") {
+          const v = parseNutrition(text, rows), ks = Object.keys(v);
+          ks.forEach(k => { if (nIn[k]) nIn[k].value = v[k]; });
+          if (ks.length) tiles.done("nut");
+          status.textContent = ks.length ? "✓ " + t("uf_nutRead", ks.length) : t("uf_nutFail");
+        } else { ta.value = ocrText = cleanInci(text); tiles.done("ing"); status.textContent = "✓ " + t("u_ocrOk"); }
+      };
     }
-    sh.append(grid, h("h3", { className: "sect", textContent: "🧾 " + t("f_ingredients") }));
-    if (NATIVE && NATIVE.ocrPhoto) {
-      const cam = h("button", { type: "button", className: "btn primary", textContent: "📷 " + t("u_takePhoto") });
-      const gal = h("button", { type: "button", className: "btn", textContent: "🖼️ " + t("u_fromGallery") });
-      cam.onclick = () => { ocrMode = "ing"; status.textContent = t("u_reading"); NATIVE.ocrPhoto(false); };
-      gal.onclick = () => { ocrMode = "ing"; status.textContent = t("u_reading"); NATIVE.ocrPhoto(true); };
-      sh.append(h("div", { className: "row" }, cam, gal));
-    }
-    sh.append(status, h("div", { className: "f" }, ta), h("p", { className: "notice", textContent: t("u_checkText") }));
+    sh.append(status);
+    sh.append(h("h3", { className: "sect", textContent: "✏️ " + t(tiles ? "ph_check" : "uf_help") }),
+      h("div", { className: "f" }, nameIn), chips, h("div", { className: "f" }, brandIn), h("div", { className: "f" }, qtyIn),
+      h("label", { className: "toggle" }, h("span", { textContent: "🥤 " + t("uf_drink") }), drink));
+    sh.append(h("h3", { className: "sect", textContent: "📊 " + t("uf_nutTitle") }), h("p", { className: "sub", textContent: t("uf_nutHelp") }), grid);
+    sh.append(h("h3", { className: "sect", textContent: "🧾 " + t("f_ingredients") }), h("div", { className: "f" }, ta), h("p", { className: "notice", textContent: t("u_checkText") }));
     const C = /^\d{6,14}$/.test(String(code)) && window.Community && Community.enabled() ? Community : null;
     let share = null;
     if (C) {
@@ -865,22 +991,24 @@ function foodEditor(code, p) {
       sh.append(h("label", { className: "toggle" }, h("span", { textContent: t("cm_share") }), share), h("p", { className: "sub", textContent: t("cm_shareHelp") }));
     }
     const ok = h("button", { type: "button", className: "btn primary full", textContent: "✨ " + t("u_analyse") });
+    const err = h("p", { className: "sub", style: "color:var(--bad, #c0392b)" });
     ok.onclick = () => {
       const name = nameIn.value.trim(), txt = cleanInci(ta.value), n = {};
       Object.keys(nIn).forEach(k => { const v = parseFloat(String(nIn[k].value).replace(",", ".")); if (!isNaN(v) && v >= 0) n[k] = v; });
-      if (!name && !(p && p.name)) { status.textContent = t("uf_needName"); nameIn.focus(); return; }
-      if (txt && (txt.match(/,/g) || []).length < 2 && txt.split(/\s+/).length > 3) { status.textContent = t("u_tooShort"); return; }
-      if (!txt && !Object.keys(n).length) { status.textContent = t("uf_needData"); return; }
-      D.setUserFood(code, { name, brand: brandIn.value.trim(), qty: qtyIn.value.trim(), drink: drink.checked ? 1 : 0, n, at: Date.now() });
+      if (!name && !(p && p.name)) { err.textContent = t("uf_needName"); nameIn.focus(); return; }
+      if (txt && (txt.match(/,/g) || []).length < 2 && txt.split(/\s+/).length > 3) { err.textContent = t("u_tooShort"); return; }
+      if (!txt && !Object.keys(n).length && !img) { err.textContent = t("uf_needData"); return; }
+      D.setUserFood(code, { name, brand: brandIn.value.trim(), qty: qtyIn.value.trim(), drink: drink.checked ? 1 : 0, n, img: img || undefined, at: Date.now() });
+      if (img) D.setUserImg(code, img);
       if (txt) D.setUserInci(code, txt, name); else if (ui && ui.n !== "@off-photo") D.setUserInci(code, "");
       if (txt && C && share.checked) shareIng(C, code, txt, ocrText, name);
       if (ctx.track) ctx.track("addFood", { code });
       closeSheet(); openProduct(code);
     };
-    sh.append(ok);
+    sh.append(err, ok);
     if (uf.at) {
       const del = h("button", { type: "button", className: "btn full", style: "margin-top:8px", textContent: t("uf_remove") });
-      del.onclick = () => { D.setUserFood(code, null); if (ui && ui.n !== "@off-photo") D.setUserInci(code, ""); closeSheet(); openProduct(code); };
+      del.onclick = () => { D.setUserFood(code, null); D.setUserImg(code, null); if (ui && ui.n !== "@off-photo") D.setUserInci(code, ""); closeSheet(); openProduct(code); };
       sh.append(del);
     }
   });
@@ -991,6 +1119,7 @@ ctx.scoreLabel = scoreLabel;
 ctx.productImage = productImage;
 ctx.foodOptions = box => {
   box.append(prefsEditor());
+  if (NATIVE && NATIVE.extDownload) box.append(extCard(false));
   const clear = h("button", { type: "button", className: "btn danger full", textContent: t("f_clearHistory") });
   clear.onclick = () => { history = []; lsSet(HIST_KEY, history); toast(t("f_cleared")); };
   box.append(h("div", { className: "optcard" }, h("h3", { textContent: t("f_history") }), clear));
