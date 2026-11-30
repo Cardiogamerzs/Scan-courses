@@ -769,3 +769,17 @@ html.bigtext .btn,html.bigtext .seg button{min-height:48px}
 .homescan .hsico{font-size:30px;line-height:1}
 .homescan b{display:block;font:800 17px var(--f-display)}
 .homescan small{display:block;opacity:.85;font-size:12.5px}
+
+/* Options : ligne « Couleurs » et grille des couleurs */
+.colorrow{display:flex;align-items:center;gap:12px;width:100%;border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:16px;padding:10px 12px;text-align:left;cursor:pointer;font-family:var(--f-body)}
+.colorrow .crico{font-size:24px}
+.colorrow div{flex:1;min-width:0}
+.colorrow b{display:block;font-size:15px}
+.colorrow small{display:block;color:var(--muted);font-size:12.5px}
+.colorrow .sw{flex:none;cursor:pointer}
+.colorrow .crgo{font-size:22px;color:var(--muted)}
+.swgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px}
+.swl{display:flex;flex-direction:column;align-items:center;gap:4px;border:0;background:none;color:var(--fg);padding:2px;cursor:pointer;font-family:var(--f-body)}
+.swl .sw{width:44px;height:44px}
+.swl small{font-size:11.5px;line-height:1.2;text-align:center;color:var(--muted)}
+.swl[aria-pressed="true"] small{color:var(--fg);font-weight:800}
