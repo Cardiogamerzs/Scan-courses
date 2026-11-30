@@ -182,7 +182,7 @@ VIEWS.home = root => {
   // La mascotte et sa bulle
   const tips = T().tips || I18N.fr.tips;
   const hero = h("section", { className: "hero" });
-  const pet = h("button", { type: "button", className: "pet", ariaLabel: t("petLabel") }); pet.innerHTML = SoveeMascot.svg(petMood, 124);
+  const pet = h("button", { type: "button", className: "pet", ariaLabel: t("petLabel") }); pet.innerHTML = window.SoveeDress ? SoveeDress.current(112).replace('class="sovee-dress"', 'class="mascot sovee-dress"') : SoveeMascot.svg(petMood, 124);
   const tipEl = h("span", { textContent: tips[tipIdx % tips.length] });
   const bubble = h("div", { className: "bubble" }, h("b", { textContent: greeting() }), tipEl);
   pet.onclick = () => {
@@ -205,13 +205,17 @@ VIEWS.home = root => {
     if (badge) b.append(h("div", { className: "badge", textContent: badge }));
     b.onclick = () => go(key); return b;
   };
-  mods.append(
-    mk("cards", "linear-gradient(135deg,#ff5a36,#e8336b)", t("modCards"), t("modCardsSub"), t("nCards", filled)),
-    mk("food", "linear-gradient(135deg,#1f9d55,#0f766e)", t("modFood"), t("modFoodSub"), null)
-  );
-  for (const m of ctx.modules) { ICONS[m.key] = m.icon; mods.append(mk(m.key, m.color, m.title(), m.sub(), m.badge ? m.badge() : null)); }
+  // Chaque case de module : { key, el }. home-ui.js (ctx.layoutHome) les range selon la disposition choisie, avec les widgets.
+  const tiles = [
+    { key: "food", el: mk("food", "linear-gradient(135deg,#1f9d55,#0f766e)", t("modFood"), t("modFoodSub"), null), color: "linear-gradient(135deg,#1f9d55,#0f766e)" },
+    { key: "cards", el: mk("cards", "linear-gradient(135deg,#ff5a36,#e8336b)", t("modCards"), t("modCardsSub"), t("nCards", filled)), color: "linear-gradient(135deg,#ff5a36,#e8336b)" }
+  ];
+  for (const m of ctx.modules) { ICONS[m.key] = m.icon; tiles.push({ key: m.key, el: mk(m.key, m.color, m.title(), m.sub(), m.badge ? m.badge() : null), color: m.color }); }
   const extra = h("div", { className: "homeextra" }); for (const hk of ctx.homeHooks) { try { hk(extra); } catch (e) { console.error(e); } }
-  wrap.append(bar, hero, today, extra, h("h2", { className: "homeh", textContent: t("hello") }), mods, h("p", { className: "version", textContent: t("version", APP_VERSION) }));
+  let modsBlock;
+  if (ctx.layoutHome) { try { modsBlock = ctx.layoutHome(tiles); } catch (e) { console.error(e); } }
+  if (!modsBlock) { tiles.forEach(x => mods.append(x.el)); modsBlock = h("div", {}, h("h2", { className: "homeh", textContent: t("hello") }), mods); }
+  wrap.append(bar, hero, today, extra, modsBlock, h("p", { className: "version", textContent: t("version", APP_VERSION) }));
   root.append(wrap);
 };
 
@@ -733,6 +737,7 @@ function themePickerFor(scope) { return themePicker(t("moduleBg"), settings.modT
 const ctx = { h, t, T, settings, saveSettings, go, header, openSheet, closeSheet, VIEWS, fab, lsGet, lsSet, toast, NATIVE, pickPhoto, decodeImage, view: () => view, render,
   modules: [], backHooks: [], productHooks: [], extraTabs: {}, tabsFor: (v, base) => base.concat((ctx.extraTabs[v] || []).map(x => [x[0], typeof x[1] === "function" ? x[1]() : x[1]])), extraView: (v, k) => ((ctx.extraTabs[v] || []).find(x => x[0] === k) || [])[2], homeHooks: [], homeOptions: [], homeBar: [], applyTheme: n => applyTheme(n), themeFor: v => themeFor(v), viewModule: {}, storesSheet, openUrl, copyText, codeSVG, loadScript, bright, deleteZone, themePickerFor, imgSrc };
 if (window.FoodUI) FoodUI.install(ctx);
+ctx.showCard = id => showCard(id); ctx.cardsAll = () => Object.values(cards).filter(c => c.number && !c.hidden).sort((a, b) => (b.uses || 0) - (a.uses || 0)); ctx.cardLook = c => look(c);
 for (const ext of window.SC_EXT || []) ext(ctx);
 applyTheme(settings.theme);
 render();

@@ -80,11 +80,25 @@ function productImage(el, p, big) {
   if (big || !seenIO) el._show(); else seenIO.observe(el);
   return el;
 }
+// « il y a 4 jours », « il y a 6 mois »
+function ago(ts) {
+  const d = (Date.now() - ts) / 1000, rtf = new Intl.RelativeTimeFormat(settings.lang || "fr", { numeric: "auto" });
+  const u = [["year", 31536000], ["month", 2592000], ["week", 604800], ["day", 86400], ["hour", 3600], ["minute", 60]];
+  for (const [k, n] of u) if (d >= n) return rtf.format(-Math.floor(d / n), k);
+  return rtf.format(0, "minute");
+}
 function productRow(p, opts = {}) {
   const b = h("button", { type: "button", className: "prow" });
   const th = productImage(h("div", { className: "pimg" }), p);
-  const meta = h("div", { className: "pmeta" }, h("b", { textContent: p.name || p.code }), h("small", { textContent: [p.brand, opts.sub].filter(Boolean).join(" · ") }));
-  b.append(th, meta, pill(opts.score !== undefined ? opts.score : scoreOf(p), opts.over20));
+  // Comme une fiche d'historique : grande photo, nom, marque, pastille de couleur + appréciation, date
+  const sc = opts.score !== undefined ? opts.score : scoreOf(p);
+  const v = sc == null ? "" : opts.over20 ? (Math.round(sc / 5 * 10) / 10).toString().replace(".", ",") + "/20" : sc + "/100";
+  const verd = h("span", { className: "pverd" }, dot(COLORS[R.scoreClass(sc)]), h("span", { textContent: scoreLabel(sc) + (v ? " · " + v : "") }));
+  const meta = h("div", { className: "pmeta" }, h("b", { textContent: p.name || p.code }));
+  const sub = [p.brand, opts.sub].filter(Boolean).join(" · "); if (sub) meta.append(h("small", { textContent: sub }));
+  meta.append(verd);
+  if (opts.when) { const w = h("span", { className: "pwhen" }); w.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>'; w.append(h("span", { textContent: ago(opts.when) })); meta.append(w); }
+  b.append(th, meta);
   b.onclick = () => openProduct(p.code, p);
   return b;
 }
@@ -129,7 +143,7 @@ function tabScan(body) {
   body.append(big, msg, h("div", { className: "f" }, h("label", { htmlFor: "f-code", textContent: t("f_typeCode") }), h("div", { className: "inrow" }, codeIn, goBtn)));
   if (history.length) {
     body.append(h("h3", { className: "sect", textContent: t("f_recent") }));
-    const list = h("div", { className: "plist" }); history.slice(0, 5).forEach(x => list.append(productRow(x, { score: x.score }))); body.append(list);
+    const list = h("div", { className: "plist" }); history.slice(0, 5).forEach(x => list.append(productRow(x, { score: x.score, when: x.t }))); body.append(list);
   }
   const prof = h("p", { className: "notice" }); prof.textContent = t("f_profileIs", t("preset_" + F.preset)); body.append(prof);
 }
@@ -145,7 +159,7 @@ function scanBarcode(ok, fail) {
 function tabHistory(body) {
   if (!history.length) { body.append(h("div", { className: "soon" }, h("p", { textContent: t("f_noHistory"), style: "margin:0;color:var(--muted)" }))); return; }
   const list = h("div", { className: "plist" });
-  history.forEach(x => list.append(productRow(x, { score: x.score, sub: new Date(x.t).toLocaleDateString(settings.lang) })));
+  history.forEach(x => list.append(productRow(x, { score: x.score, when: x.t })));
   const clear = h("button", { type: "button", className: "btn danger full", textContent: t("f_clearHistory") });
   clear.onclick = () => { history = []; lsSet(HIST_KEY, history); go("food"); };
   body.append(list, h("div", { className: "row" }, clear));
@@ -983,6 +997,7 @@ ctx.foodOptions = box => {
 };
 /* Bouton « Scanner » flottant, en bas à gauche, sur toutes les pages */
 ctx.scanFab = view => {
+  if (view === "games") return; // Pause WC : pas de bouton Scanner par-dessus les jeux
   if (view === "food" && (tab === "scan" || !F.setup)) return;
   const wrapEl = document.getElementById("fabwrap");
   const up = (document.querySelector(".tabbar") ? 1 : 0) + (wrapEl.querySelector(".fab") ? 2 : 0);
