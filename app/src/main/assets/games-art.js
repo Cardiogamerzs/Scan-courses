@@ -8,7 +8,7 @@ const OUT = "#2b1418";
 let uid = 0;
 
 // Un personnage cœur complet.
-// o = { pirate, gender: "m"|"f", crown, mood: "happy"|"cheer"|"sad"|"wow"|"wink"|"laugh", glasses, arms: "down"|"up"|"thumb"|"wave", legs, size }
+// o = { pirate, gender: "m"|"f", crown, mood: "happy"|"cheer"|"sad"|"wow"|"wink"|"laugh", glasses, arms: "down"|"up"|"thumb"|"wave"|"hips"|"surf", legs, surf, size }
 function hero(o) {
   o = o || {};
   const id = "ga" + (++uid);
@@ -25,7 +25,15 @@ function hero(o) {
       '<path d="M8 70C10 86 8 98 2 108M112 70C110 86 112 98 118 108" fill="none" stroke="' + hairD + '" stroke-width="2.4" stroke-linecap="round"/>';
   }
   // Jambes et baskets
-  if (legs) {
+  if (legs && o.surf) {
+    // Posture de surfeur : jambes écartées, genoux fléchis, pieds bien à plat sur la planche
+    const leg = "M48 90Q26 102 30 120M72 90Q94 102 90 120";
+    g += '<path d="' + leg + '" fill="none" stroke="' + OUT + '" stroke-width="7" stroke-linecap="round"/>' +
+      '<path d="' + leg + '" fill="none" stroke="' + shade + '" stroke-width="3.6" stroke-linecap="round"/>' +
+      '<ellipse cx="27" cy="123" rx="12" ry="5.5" fill="#fff" stroke="' + OUT + '" stroke-width="2.5"/>' +
+      '<ellipse cx="93" cy="123" rx="12" ry="5.5" fill="#fff" stroke="' + OUT + '" stroke-width="2.5"/>' +
+      '<path d="M88 121q4 -3 9 0" stroke="#7cc242" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+  } else if (legs) {
     const shoe = pirate ? "#5b3b1e" : "#fff", shoeS = pirate ? "#2b1a0c" : OUT;
     g += '<path d="M48 92L45 118M72 92L75 118" stroke="' + OUT + '" stroke-width="7" stroke-linecap="round"/>' +
       '<path d="M48 92L45 118M72 92L75 118" stroke="' + shade + '" stroke-width="3.6" stroke-linecap="round"/>' +
@@ -38,7 +46,8 @@ function hero(o) {
   const arm = (x0, y0, x1, y1, cx, cy) => '<path d="M' + x0 + " " + y0 + "Q" + cx + " " + cy + " " + x1 + " " + y1 + '" fill="none" stroke="' + OUT + '" stroke-width="7" stroke-linecap="round"/>' +
     '<path d="M' + x0 + " " + y0 + "Q" + cx + " " + cy + " " + x1 + " " + y1 + '" fill="none" stroke="' + shade + '" stroke-width="3.6" stroke-linecap="round"/>' +
     '<circle cx="' + x1 + '" cy="' + y1 + '" r="7" fill="' + (pirate ? "#d9d2c5" : "#fff") + '" stroke="' + OUT + '" stroke-width="2.4"/>';
-  if (arms === "up") g += arm(12, 52, -6, 22, -2, 44) + arm(108, 52, 126, 22, 122, 44);
+  if (arms === "surf") g += arm(14, 50, -12, 34, -2, 34) + arm(106, 54, 132, 62, 122, 50);
+  else if (arms === "up") g += arm(12, 52, -6, 22, -2, 44) + arm(108, 52, 126, 22, 122, 44);
   else if (arms === "thumb") g += arm(12, 56, -2, 82, 0, 66) + arm(108, 54, 124, 36, 124, 54) + '<path d="M124 30v-9" stroke="' + OUT + '" stroke-width="5" stroke-linecap="round"/>';
   else if (arms === "wave") g += arm(12, 56, -2, 82, 0, 66) + arm(108, 52, 128, 26, 126, 46);
   else if (arms === "hips") g += arm(12, 52, 4, 74, -6, 60) + arm(108, 52, 116, 74, 126, 60);
@@ -96,7 +105,7 @@ function hero(o) {
   }
   const top = o.crown ? (pirate ? -38 : -24) : pirate ? -10 : (fem ? -10 : -4);
   const bottom = legs ? 130 : 110;
-  const left = -14, w = 148, hgt = bottom - top;
+  const left = o.surf ? -22 : -14, w = o.surf ? 164 : 148, hgt = bottom - top;
   return '<svg class="gchar" width="' + s + '" height="' + Math.round(s * hgt / w) + '" viewBox="' + left + " " + top + " " + w + " " + hgt + '" aria-hidden="true">' + g + "</svg>";
 }
 

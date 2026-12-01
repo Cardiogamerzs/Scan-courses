@@ -152,9 +152,9 @@
 .slb.v .sllog{animation-name:slbobv}
 @keyframes slbobv{50%{transform:translateX(1.5px) rotate(.4deg)}}
 .slb.sovee{display:grid;place-items:center;z-index:2;padding:0}
-.slsurf{position:absolute;inset:8% 0;width:100%;height:84%;filter:drop-shadow(0 5px 3px rgba(0,30,60,.4));animation:slbob 2.4s ease-in-out infinite}
-.slrider{position:relative;height:100%;display:grid;place-items:end center;animation:slride 2.4s ease-in-out infinite;transform-origin:50% 90%}
-.slrider svg{height:108%;width:auto;margin-bottom:-6%}
+.slsurf{position:absolute;left:0;top:40%;width:100%;height:56%;filter:drop-shadow(0 5px 3px rgba(0,30,60,.4));animation:slbob 2.4s ease-in-out infinite}
+.slrider{position:absolute;left:0;right:0;bottom:37%;height:112%;display:flex;justify-content:center;align-items:flex-end;pointer-events:none;animation:slride 2.4s ease-in-out infinite;transform-origin:50% 100%}
+.slrider svg{height:100%;width:auto;overflow:visible}
 @keyframes slride{50%{transform:rotate(-3deg) translateY(1px)}}
 .slb.sovee.fwd .slrider{animation:slfwd .5s ease-out}
 .slb.sovee.rev .slrider{animation:slrev .5s ease-out}

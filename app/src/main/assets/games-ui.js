@@ -276,7 +276,7 @@ const CARD_ART = {
   draughts: () => A.token("w", 34) + A.hero({ crown: true, size: 40, legs: false, arms: "none", glasses: true }) + A.token("b", 34),
   sudoku: () => '<span class="gnum">7</span>' + A.hero({ size: 44, glasses: true, arms: "thumb" }),
   cross: () => A.hero({ size: 40, mood: "wow", arms: "wave" }) + A.chest(false, 46),
-  slide: () => '<span class="gsurf">' + A.hero({ size: 34, arms: "up", mood: "cheer", legs: true }) + '</span><span style="font-size:30px">🥕</span>',
+  slide: () => '<span class="gsurf">' + A.hero({ size: 40, arms: "surf", surf: true, mood: "cheer", glasses: true }) + '</span><span style="font-size:30px">🥕</span>',
   mines: () => A.hero({ pirate: true, size: 46, mood: "laugh", arms: "hips" }),
   heat: () => '<span style="font-size:30px">🥶</span>' + A.hero({ size: 44, mood: "laugh", arms: "up" }) + '<span style="font-size:30px">🔥</span>',
   bubble: () => '<span class="gballs"><i style="background:#ff6b6b"></i><i style="background:#ffd43b"></i><i style="background:#69db7c"></i></span>' + A.hero({ size: 44, mood: "cheer", arms: "up" })

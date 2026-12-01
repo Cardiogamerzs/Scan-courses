@@ -89,7 +89,7 @@ function trunk(l, v, seed) {
            : '<svg viewBox="0 0 ' + L + ' 100" preserveAspectRatio="none">' + defs + g + "</svg>";
 }
 // Planche de surf rouge avec un trait blanc au milieu
-const BOARD = '<svg class="slsurf" viewBox="0 0 200 100" preserveAspectRatio="none"><path d="M14 50C14 30 40 22 90 20C140 18 178 30 192 50C178 70 140 82 90 80C40 78 14 70 14 50Z" fill="#e8333a" stroke="#7a0f14" stroke-width="4"/><path d="M22 50H184" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M30 38C60 30 120 28 170 40" stroke="#ff8a95" stroke-width="4" fill="none" stroke-linecap="round" opacity=".8"/></svg>';
+const BOARD = '<svg class="slsurf" viewBox="0 0 200 56" preserveAspectRatio="none"><ellipse cx="100" cy="47" rx="88" ry="7" fill="#0b4f7a" opacity=".35"/><path d="M40 38L30 52L50 40Z" fill="#7a0f14"/><path d="M6 26C6 16 30 10 100 10C150 10 182 14 196 22C190 32 168 40 100 40C30 40 6 36 6 26Z" fill="#b71d2a" stroke="#7a0f14" stroke-width="3.5" stroke-linejoin="round"/><path d="M8 23C10 15 34 11 100 11C150 11 180 15 192 21C178 27 150 31 100 31C34 31 10 29 8 23Z" fill="#e8333a"/><path d="M16 22C40 20 150 20 186 21" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M30 15C70 12 130 12 170 15" stroke="#ff8a95" stroke-width="3" stroke-linecap="round" fill="none" opacity=".8"/></svg>';
 
 let diff = SG.get("slide:lvl", "easy"), g = null;
 const levels = () => SG.get("slide:levels", { easy: 1, medium: 1, hard: 1 });
@@ -113,7 +113,7 @@ SG.add({
     const els = g.bl.map((b, i) => {
       const el = h("div", { className: "slb" + (i === 0 ? " sovee" : " log") + (b.v ? " v" : " hz") });
       el.style.width = (b.v ? 1 : b.l) * 100 / N + "%"; el.style.height = (b.v ? b.l : 1) * 100 / N + "%";
-      if (i === 0) el.innerHTML = BOARD + '<div class="slrider">' + art.hero({ size: 46, arms: "up", mood: "cheer", legs: true }) + "</div>";
+      if (i === 0) el.innerHTML = BOARD + '<div class="slrider">' + art.hero({ size: 46, arms: "surf", surf: true, mood: "cheer", glasses: true }) + "</div>";
       else { el.innerHTML = '<div class="sllog">' + trunk(b.l, b.v, i) + "</div>"; el.firstChild.style.animationDelay = -(i * 0.37) + "s"; }
       board.append(el); return el;
     });
