@@ -168,7 +168,6 @@ function todayInfo() {
   }
   const shop = lsGet("sc-shop", []).filter(x => !x.done).length;
   if (shop) out.push(["🛒", t("todayShop"), t("nItems", shop), "recipes"]);
-  if (K) { const pool = K.RECIPES.filter(r => r.c === "plat" && r.tg.includes("eq")); if (pool.length) out.push(["✨", t("k_ofDay"), pool[(Math.floor(Date.now() / 86400000) * 7) % pool.length].n, "recipes"]); }
   return out;
 }
 VIEWS.home = root => {
@@ -226,12 +225,10 @@ VIEWS.home = root => {
       toast(tips[tipIdx % tips.length]);
     };
   }
-  const scanBtn = h("button", { type: "button", className: "homescan" }, h("span", { className: "hsico", textContent: "📷" }), h("div", {}, h("b", { textContent: t("hw_scan") }), h("small", { textContent: t("modFood") })));
-  scanBtn.onclick = () => { if (ctx.scanBarcode) ctx.scanBarcode(c => ctx.openProduct(c), m => toast(m)); else go("food"); };
-  extra.append(scanBtn);
+  // Plus de grand bouton « Scanner un produit » ni d'« Idée du jour » (demande d'Erwan du 12/12) : le bouton flottant Scanner reste
   let modsBlock;
   if (ctx.layoutHome) { try { modsBlock = ctx.layoutHome(tiles); } catch (e) { console.error(e); } }
-  if (!modsBlock) { tiles.forEach(x => mods.append(x.el)); modsBlock = h("div", {}, h("h2", { className: "homeh", textContent: t("hello") }), mods); }
+  if (!modsBlock) { tiles.forEach(x => mods.append(x.el)); modsBlock = h("div", {}, mods); }
   wrap.append(bar, hero, today, extra, modsBlock, h("p", { className: "version", textContent: t("version", APP_VERSION) }));
   root.append(wrap);
 };

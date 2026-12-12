@@ -87,9 +87,7 @@ ctx.homeHooks.push(el => {
   const snow = h("div", { className: "snow", ariaHidden: "true" });
   for (let i = 0; i < 16; i++) { const f = h("i", { textContent: i % 3 ? "❄" : "✦" }); f.style.left = (i * 6.3 + (i % 4) * 2) % 100 + "%"; f.style.animationDelay = (i * 0.7 % 6) + "s"; f.style.animationDuration = (7 + i % 5) + "s"; f.style.fontSize = (10 + i % 4 * 4) + "px"; snow.append(f); }
   el.append(snow);
-  const b = h("button", { type: "button", className: "optcard xmascard" }, h("b", { textContent: "🎄 " + t("px_xmasCard") }), h("small", { textContent: t("px_xmasCardSub") }));
-  b.onclick = () => { smartTab = "xmas"; ctx.setRecipeTab && ctx.setRecipeTab("smart"); go("recipes"); };
-  el.append(b);
+  // Carte « C'est bientôt Noël » retirée de l'accueil (demande d'Erwan du 12/12) : les recettes de fêtes restent dans Recettes
 });
 
 /* ======================= Recettes : planning de la semaine ======================= */
