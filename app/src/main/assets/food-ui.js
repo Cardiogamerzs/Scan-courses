@@ -344,9 +344,10 @@ VIEWS.product = rootEl => {
   if (p.type !== "beauty" && (F.pregMode || F.babyMode)) {
     [["pregMode", "🤰", "f_preg", R.pregnancy], ["babyMode", "👶", "f_baby", R.baby]].forEach(([k, ic, lab, fn]) => {
       if (!F[k]) return;
-      const r = p.ing ? fn(p) : null, ok = r && r.v === "ok";
-      const b = h("div", { className: "modebanner " + (!r ? "unk" : ok ? "ok" : "no") }, h("b", { textContent: ic + " " + t(lab) + " : " + (!r ? t("u_unkVerdict") : t("vd_" + r.v)) }));
-      if (r && r.why.length) b.append(h("small", { textContent: r.why.join(" · ") }));
+      // Demande d'Erwan (12/12) : on n'affiche la mention que si l'aliment est déconseillé
+      const r = fn(p); if (r.v === "ok") return;
+      const b = h("div", { className: "modebanner no" }, h("b", { textContent: ic + " " + t(lab) + " : " + t("vd_" + r.v) }));
+      if (r.why.length) b.append(h("small", { textContent: r.why.join(" · ") }));
       wrap.append(b);
     });
   }
@@ -642,16 +643,14 @@ function healthTab(body, p, sc) {
   }
 
   // Grossesse / bébés
-  const verdictRow = (title, r) => {
-    if (!p.ing) return item(title === "preg" ? "🤰" : "👶", title === "preg" ? t("f_preg") : t("f_baby"), t("u_unkVerdict"), null, LV.none);
-    const c = r.v === "ok" ? LV.low : LV.high;
-    return item(title === "preg" ? "🤰" : "👶", title === "preg" ? t("f_preg") : t("f_baby"), t("vd_" + r.v), null, c, r.why.map(w => h("small", { textContent: "• " + w })));
-  };
-  if (F.pregnancy || F.baby) {
+  // Seulement quand c'est déconseillé : rien n'est affiché sinon (demande d'Erwan du 12/12)
+  const verdictRow = (title, r) => item(title === "preg" ? "🤰" : "👶", title === "preg" ? t("f_preg") : t("f_baby"), t("vd_" + r.v), null, LV.high, r.why.map(w => h("small", { textContent: "• " + w })));
+  const special = [];
+  if (F.pregnancy) { const r = R.pregnancy(p); if (r.v !== "ok") special.push(verdictRow("preg", r)); }
+  if (F.baby) { const r = R.baby(p); if (r.v !== "ok") special.push(verdictRow("baby", r)); }
+  if (special.length) {
     body.append(h("h3", { className: "sect", textContent: t("f_special") }));
-    const l = h("div", { className: "nlist" });
-    if (F.pregnancy) l.append(verdictRow("preg", R.pregnancy(p)));
-    if (F.baby) l.append(verdictRow("baby", R.baby(p)));
+    const l = h("div", { className: "nlist" }); l.append(...special);
     body.append(l, h("p", { className: "notice", textContent: t("f_medical") }));
   }
 
