@@ -9,6 +9,11 @@ const { h, t, settings, saveSettings, go, lsGet, lsSet, toast, openSheet, closeS
 const DAY = 86400e3;
 const todayKey = (d = new Date()) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 let editing = false;
+ctx.homeOptions.push(opts => {
+  const b = h("button", { type: "button", className: "btn full", textContent: "✏️ " + t("hw_arrange") });
+  b.onclick = () => { editing = true; go("home"); };
+  opts.append(h("div", { className: "optcard" }, h("h3", { textContent: "🏠 " + t("hw_home") }), b));
+});
 
 /* ================= Widgets ================= */
 // Chaque widget : clé, emoji, titre, module ouvert au toucher, tailles possibles, dessin
@@ -156,7 +161,9 @@ ctx.layoutHome = tiles => {
   const block = h("section", { className: "homeblock" + (editing ? " editing" : "") });
   const editBtn = h("button", { type: "button", className: "hedit", textContent: editing ? "✓ " + t("hw_done") : "✏️ " + t("hw_edit") });
   editBtn.onclick = () => { editing = !editing; ctx.render(); };
-  block.append(h("div", { className: "homehead" }, h("h2", { className: "homeh", textContent: t("hello") }), editBtn));
+  // Plus de titre « Tes modules » : les modules suivent directement Sovée. « Modifier » est dans les options de l'accueil
+  // (ou appui long sur une case) ; en mode édition, seul le bouton « Terminé » s'affiche.
+  if (editing) block.append(h("div", { className: "homehead" }, h("span"), editBtn));
   if (editing) block.append(h("p", { className: "hhelp", textContent: "👆 " + t("hw_help") }));
   const grid = h("div", { className: "hgrid" });
   items.forEach((it, idx) => {

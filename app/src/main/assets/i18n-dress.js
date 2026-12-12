@@ -4,7 +4,7 @@ const add = (lang, o) => Object.assign(window.I18N[lang], o);
 const pl = (n, s, p) => n + " " + (n > 1 ? p : s);
 add("fr", {
   hw_newDay: "Nouvelle journée : coche tes repères !", hw_challenges: "défis réussis cette semaine", hw_phone: "Sur l'écran d'accueil du téléphone : appui long sur le fond d'écran, puis « Widgets », puis Sovée.",
-  hw_edit: "Modifier", hw_done: "Terminé", hw_help: "Glisse une case pour la déplacer. Touche le bouton du bas pour changer sa taille.",
+  hw_edit: "Modifier", hw_arrange: "Modifier l'accueil (ordre et taille des modules)", hw_home: "Accueil", hw_done: "Terminé", hw_help: "Glisse une case pour la déplacer. Touche le bouton du bas pour changer sa taille.",
   hw_size: "Taille", hw_sz_s: "Petit", hw_sz_m: "Moyen", hw_sz_l: "Grand", hw_remove: "Retirer le widget",
   hw_addWidget: "Ajouter un widget", hw_addHelp: "Un widget montre un aperçu du module directement sur l'accueil.", hw_reset: "Disposition d'origine", hw_resetDone: "Accueil remis comme au début",
   hw_points: "points aujourd'hui", hw_shop: "Liste de courses", hw_shopEmpty: "Ta liste est vide 🎉", hw_fridgeEmpty: "Rien à surveiller dans le frigo.",
@@ -32,7 +32,7 @@ add("fr", {
 });
 add("en", {
   hw_newDay: "New day: tick your goals!", hw_challenges: "challenges won this week", hw_phone: "On your phone's home screen: long-press the wallpaper, then “Widgets”, then Sovée.",
-  hw_edit: "Edit", hw_done: "Done", hw_help: "Drag a tile to move it. Tap the button at the bottom to change its size.",
+  hw_edit: "Edit", hw_arrange: "Edit the home screen (order and size of modules)", hw_home: "Home screen", hw_done: "Done", hw_help: "Drag a tile to move it. Tap the button at the bottom to change its size.",
   hw_size: "Size", hw_sz_s: "Small", hw_sz_m: "Medium", hw_sz_l: "Large", hw_remove: "Remove widget",
   hw_addWidget: "Add a widget", hw_addHelp: "A widget shows a preview of the module right on the home screen.", hw_reset: "Original layout", hw_resetDone: "Home screen reset",
   hw_points: "points today", hw_shop: "Shopping list", hw_shopEmpty: "Your list is empty 🎉", hw_fridgeEmpty: "Nothing to watch in the fridge.",
@@ -58,7 +58,7 @@ add("en", {
   dr_nd_level: (n, name) => "Level " + n, dr_nd_badge: b => "Badge “" + b + "”", dr_nd_ach: a => "Achievement “" + a + "”"
 });
 add("es", {
-  hw_edit: "Editar", hw_done: "Listo", hw_addWidget: "Añadir un widget", hw_sz_s: "Pequeño", hw_sz_m: "Mediano", hw_sz_l: "Grande",
+  hw_edit: "Editar", hw_arrange: "Editar la pantalla de inicio (orden y tamaño de los módulos)", hw_home: "Inicio", hw_done: "Listo", hw_addWidget: "Añadir un widget", hw_sz_s: "Pequeño", hw_sz_m: "Mediano", hw_sz_l: "Grande",
   dr_title: "Tienda", dr_sub: "Viste a Sovée y Sovéa con tus recompensas", dr_open: "Tienda",
   dr_random: "Al azar", dr_reset: "Ropa de deporte", dr_cat_hand: "En la mano", dr_cat_pose: "Poses", dr_new: "¡Nuevo!", dr_won: "Sovée ha ganado:",
   dr_st_streak: "días seguidos", dr_st_days: "días con Sovée", dr_st_eq: "días 17/17", dr_st_items: "objetos",

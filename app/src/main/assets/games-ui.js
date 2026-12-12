@@ -297,7 +297,7 @@ VIEWS.games = root => {
       b.style.setProperty("--g1", x.color || "#e8333a");
       const art = h("div", { className: "gart" }); art.innerHTML = CARD_ART[x.key] ? CARD_ART[x.key]() : "";
       const st = SG.stats(x.key), info = x.info ? x.info() : st.w ? t("gm_wins", st.w) : "";
-      b.append(art, h("b", { textContent: x.title() }), h("span", { textContent: x.sub() }));
+      b.append(art, h("b", { textContent: x.title() }));  // sans description sous le nom (demande d'Erwan du 12/12)
       if (info) b.append(h("em", { textContent: info }));
       b.onclick = () => { cur = x.key; go("games"); };
       grid.append(b);
