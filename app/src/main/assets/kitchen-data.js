@@ -345,7 +345,7 @@ const PNNS = [
 ];
 const PREGNANCY_TIPS = [
   ["🚫", "Zéro alcool", "Aucune consommation d'alcool pendant toute la grossesse, ni pendant l'allaitement."],
-  ["🧀", "Fromages", "Éviter les fromages au lait cru (sauf pâtes pressées cuites comme le comté ou l'emmental) et retirer la croûte des fromages."],
+  ["🧀", "Fromages", "Éviter les fromages au lait cru (sauf pâtes pressées cuites comme le comté ou l'emmental) et les fromages à pâte molle à croûte fleurie ou lavée (camembert, brie, munster…), même pasteurisés, sauf bien cuits. Retirer la croûte des fromages."],
   ["🍣", "Poissons et fruits de mer", "Pas de poisson cru ou fumé, ni de coquillages crus. Limiter les grands poissons prédateurs (espadon, requin, thon frais)."],
   ["🥩", "Viandes et charcuterie", "Viande bien cuite, pas de charcuterie crue (jambon cru, saucisson, rillettes), pas de foie."],
   ["🥚", "Œufs", "Pas d'œufs crus ni de préparations à base d'œufs crus (mousse, mayonnaise maison, tiramisu)."],

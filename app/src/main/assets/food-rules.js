@@ -127,6 +127,21 @@ function text(p) { return harmless(((p.ing || "") + " " + (p.name || "") + " " +
 function has(p, re) { return re.test(text(p)); }
 function cat(p, re) { return (p.cats || []).some(c => re.test(c)); }
 
+/* ---------- Fromages à pâte molle (listériose) ----------
+   ANSES et Santé publique France : éviter pendant la grossesse les fromages à pâte molle
+   à croûte fleurie ou lavée, même au lait pasteurisé, sauf bien cuits. Les plats cuisinés
+   (pizza, quiche, gratin…) ne sont pas visés : ils se mangent cuits. */
+const SOFT_CATS = /soft-cheeses|bloomy-rind|washed-rind|fromages?-a-pate-molle|croute-fleurie|croute-lavee|camemberts?$|bries?$|brie-de|coulommiers|munsters?$|maroilles|livarots?$|pont-l-eveque|reblochons?$|mont-d-or|vacherin|chaource|langres|epoisses|saint-marcellin|saint-felicien|neufchatel|carre-de-l-est|brillat-savarin|cancoillotte|taleggio|vieux-lille|rollot|tomme-fraiche/;
+const SOFT_NAMES = /p[aâ]te molle|cro[uû]te (fleurie|lav[ée]e)|\bcamembert|\bbrie\b|coulommiers|\bmunster|maroilles|livarot|pont[- ]l'[ée]v[eê]que|reblochon|mont[- ]d'or|vacherin|chaource|\blangres|[ée]poisses|saint[- ]marcellin|saint[- ]f[ée]licien|neufch[aâ]tel|carr[ée] de l'est|brillat[- ]savarin|taleggio|vieux[- ]lille|\brollot|\bsoft cheese/;
+const COOKED = /pizzas?|quiches?|tartes?|tartiflettes?|gratins?|feuillet[ée]s?|croques?|burgers?|sandwich|plats?-prepares|prepared-meals|meals|frozen|biscuits|crackers|chips|snacks|soups?|sauces?|\bcuit\b|r[oô]ti au four|[àa] cuire|pan[ée]s?\b|beignets?/;
+function softCheese(p) {
+  const name = (p.name || "").toLowerCase(), cats = (p.cats || []).join(" ");
+  if (COOKED.test(name) || COOKED.test(cats)) return false;
+  if (cat(p, SOFT_CATS)) return true;
+  const isCheese = cat(p, /cheeses?$|fromages?$/) || /^(le |la |l')?(fromage|camembert|brie|coulommiers|munster|maroilles|livarot|pont|reblochon|mont|vacherin|chaource|langres|[ée]poisses|saint|neufch|carr[ée]|brillat|taleggio|vieux|rollot)/.test(name);
+  return isCheese && SOFT_NAMES.test(name + " " + (p.ing || "").toLowerCase().slice(0, 200));
+}
+
 /* ---------- Grossesse et moins de 2 ans ----------
    verdict : ok (conseillé, sans risque), mod (avec modération), no (déconseillé) */
 function pregnancy(p) {
@@ -135,6 +150,7 @@ function pregnancy(p) {
   const no = r => { v = "no"; why.push(r); }, mod = r => { if (v === "ok") v = "mod"; why.push(r); };
   if (cat(p, /alcoholic|wines|beers|spirits|liqueurs|ciders/) || has(p, /\balcool\b|\bvin\b|\brhum\b|\bbière\b/)) no("Contient de l'alcool : zéro alcool pendant la grossesse.");
   if (has(p, /lait cru|raw milk|au lait cru/)) no("Fromage ou produit au lait cru : risque de listériose.");
+  if (softCheese(p)) no("Fromage à pâte molle (croûte fleurie ou lavée, type camembert, brie, munster), même pasteurisé : risque de listériose. Possible seulement bien cuit, servi chaud (ANSES, Santé publique France).");
   if (cat(p, /smoked-salmons|smoked-fish|sushi|raw-fish|tarama|surimi-raw/) || has(p, /saumon fumé|truite fumée|poisson cru|sushi/)) no("Poisson cru ou fumé : risque de listériose.");
   if (cat(p, /dry-sausages|dried-hams|raw-hams|saucissons|rillettes|pates-de-campagne|foie-gras|terrines/) || has(p, /jambon cru|saucisson|chorizo|viande crue|carpaccio|rillettes|foie gras/)) no("Charcuterie crue, pâté ou foie gras : risques de listériose ou de toxoplasmose.");
   if (has(p, /\bfoie\b|liver/) && v !== "no") no("Contient du foie : excès de vitamine A, à éviter pendant la grossesse.");
@@ -387,6 +403,6 @@ function scoreCosmetic(p) {
   return { score: Math.max(0, Math.round(s)), found: f };
 }
 
-root.FoodRules = { scorePet, setHealth, healthAdjust, ADDITIVES, NUTRI_LIMITS, isDrink, level, kcalLevel, protLevel, fibLevel, additivesOf, pregnancy, baby, DIETS, dietChecks, allergensOf, allergensInText,
+root.FoodRules = { scorePet, setHealth, healthAdjust, ADDITIVES, NUTRI_LIMITS, isDrink, level, kcalLevel, protLevel, fibLevel, additivesOf, pregnancy, baby, softCheese, DIETS, dietChecks, allergensOf, allergensInText,
   scoreFood, scoreClass, DEFAULT_WEIGHTS, PRESETS, normWeights, healthSub, isOrganic, nutritionSub, additivesSub, scoreCosmetic, cosmeticIngredients };
 })(typeof window !== "undefined" ? window : globalThis);

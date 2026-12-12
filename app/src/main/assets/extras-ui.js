@@ -146,6 +146,7 @@ ctx.modules.push({ key: "progress", color: "linear-gradient(135deg,#f59f00,#e859
 const PREG = [
   ["no", "🍷", "Alcool", "Zéro alcool pendant toute la grossesse : aucune dose n'est sans risque pour le bébé.", "Santé publique France"],
   ["no", "🧀", "Fromages au lait cru et croûtes", "Risque de listériose. Les pâtes pressées cuites (comté, emmental, beaufort, gruyère) et les fromages pasteurisés sans la croûte sont possibles.", "ANSES"],
+  ["no", "🧀", "Fromages à pâte molle, même pasteurisés", "Croûte fleurie (camembert, brie, coulommiers) ou lavée (munster, maroilles, reblochon, pont-l'évêque, mont-d'or) : risque de listériose. Possible seulement bien cuit et servi chaud (tartiflette, camembert rôti). Les fromages frais pasteurisés (fromage blanc, mozzarella, ricotta, feta) sont possibles.", "ANSES, Santé publique France"],
   ["no", "🥓", "Charcuteries crues, pâtés, rillettes, foie gras", "Listériose et toxoplasmose. Le jambon cuit sous vide est possible.", "ANSES"],
   ["no", "🥩", "Viande crue ou peu cuite", "Tartare, carpaccio, viande rosée : toxoplasmose si tu n'es pas immunisée. Viande bien cuite à cœur.", "ANSES"],
   ["no", "🍣", "Poissons crus ou fumés, sushis, coquillages crus", "Risque de listériose et d'intoxication.", "ANSES"],
