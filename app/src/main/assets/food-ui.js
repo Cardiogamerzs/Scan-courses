@@ -7,7 +7,8 @@ root.FoodUI = { install(ctx) {
 const { h, t, T, settings, saveSettings, go, header, openSheet, closeSheet, VIEWS, fab, lsGet, lsSet, toast, NATIVE } = ctx;
 settings.food = Object.assign({ setup: false, preset: "balanced", weights: { ...R.DEFAULT_WEIGHTS }, diets: [], pregnancy: true, baby: true }, settings.food || {});
 // Passage au profil à 3 critères (Santé, Environnement, Bio) : tout repart en « Très important »
-if (!settings.food.weights || settings.food.weights.health == null) { settings.food.weights = { ...R.DEFAULT_WEIGHTS }; settings.food.preset = "balanced"; }
+// Profil unique depuis le 12/12 : les anciens réglages reviennent toujours au défaut
+settings.food.weights = { ...R.DEFAULT_WEIGHTS }; settings.food.preset = "balanced";
 const F = settings.food;
 F.health = Object.assign({ salt: false, diabetes: false, chol: false, allergens: [] }, F.health || {});
 R.setHealth(F.health);
@@ -174,7 +175,6 @@ function tabScan(body) {
     body.append(h("h3", { className: "sect", textContent: t("f_recent") }));
     const list = h("div", { className: "plist" }); history.slice(0, 5).forEach(x => list.append(productRow(x, { score: x.score, when: x.t }))); body.append(list);
   }
-  const prof = h("p", { className: "notice" }); prof.textContent = t("f_profileIs", t("preset_" + F.preset)); body.append(prof);
   if (NATIVE && NATIVE.extDownload && !D.extInfo()) body.append(extCard(true));
 }
 function scanBarcode(ok, fail) {
@@ -1059,23 +1059,7 @@ function onboarding(rootEl) {
 }
 function prefsEditor() {
   const box = h("div", { className: "opts" });
-  // Profils prêts à l'emploi
-  const presets = h("div", { className: "presetgrid" });
-  Object.keys(R.PRESETS).forEach(k => {
-    const b = h("button", { type: "button", className: "presetc" }, h("b", { textContent: t("preset_" + k) }), h("small", { textContent: t("preset_" + k + "_sub") }));
-    b.setAttribute("aria-pressed", String(F.preset === k));
-    b.onclick = () => { F.preset = k; F.weights = { ...R.PRESETS[k] }; saveSettings(); ctx.render(); };
-    presets.append(b);
-  });
-  box.append(h("div", { className: "optcard" }, h("h3", { textContent: t("ob_profile") }), presets));
-  // Réglage fin
-  const fine = h("div", { className: "optcard" }, h("h3", { textContent: t("ob_weights") }), h("p", { className: "sub", textContent: t("ob_weightsHelp") }));
-  ["health", "environment", "organic"].forEach(k => {
-    const sel = h("div", { className: "wsel" });
-    [0, 1, 2, 3].forEach(v => { const b = h("button", { type: "button", textContent: t("wv_" + v) }); b.setAttribute("aria-pressed", String(F.weights[k] === v)); b.onclick = () => { F.weights[k] = v; F.preset = "custom"; saveSettings(); ctx.render(); }; sel.append(b); });
-    fine.append(h("div", { className: "wline" }, h("span", { textContent: t("w_" + k) }), sel));
-  });
-  box.append(fine);
+  // Profil unique (demande d'Erwan du 12/12) : Santé, Environnement et Bio tous « Très important », sans choix de profil ni réglage par critère
   // Régimes
   const diets = h("div", { className: "diets" });
   R.DIETS.forEach(k => {
