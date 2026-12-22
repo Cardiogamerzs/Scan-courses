@@ -455,6 +455,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     inner class Bridge {
+        /** Cartes de fidélité gardées hors de la page web, écrites sur le téléphone avant de répondre. */
+        @JavascriptInterface
+        fun keepCards(json: String): Boolean = getSharedPreferences("cards", MODE_PRIVATE).edit().putString("json", json).commit()
+
+        @JavascriptInterface
+        fun loadCards(): String = getSharedPreferences("cards", MODE_PRIVATE).getString("json", null) ?: ""
+
         /** Scanner caméra de Google (tous formats, aucune permission caméra à donner). */
         @JavascriptInterface
         fun scan() {

@@ -5,7 +5,7 @@ const NATIVE = window.Android || null;
 const $ = s => document.querySelector(s);
 function h(tag, props = {}, ...kids) { const el = document.createElement(tag); Object.assign(el, props); el.append(...kids.filter(k => k != null)); return el; }
 function lsGet(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
-function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 
 /* ================= Réglages, langue, thèmes ================= */
 const SETTINGS_KEY = "sc-settings";
@@ -256,8 +256,19 @@ const DEFAULTS = ["intermarche", "auchan", "carrefour", "picard", "orchestra"];
 const SWATCHES = ["#ff5a36", "#e2001a", "#d6336c", "#7b3fe4", "#0b63ce", "#0a8f8f", "#2e9a3b", "#f2a20f", "#5b4636", "#1b1d26"];
 const byId = Object.fromEntries(BRANDS.map(b => [b.id, b]));
 const CARDS_KEY = "cartes-fidelite-v1";
-let cards = lsGet(CARDS_KEY, {});
-function saveCards() { lsSet(CARDS_KEY, cards); }
+// Les cartes sont aussi gardées dans un fichier Android (Android.keepCards) : la mémoire de la page web
+// peut être pleine, ou perdre la dernière écriture si l'appli est fermée juste après.
+function loadCards() {
+  if (NATIVE && NATIVE.loadCards) { try { const c = JSON.parse(NATIVE.loadCards() || "null"); if (c && Object.keys(c).length) return c; } catch (e) {} }
+  return lsGet(CARDS_KEY, {});
+}
+let cards = loadCards();
+function saveCards() {
+  let ok = lsSet(CARDS_KEY, cards);
+  if (NATIVE && NATIVE.keepCards) { try { ok = NATIVE.keepCards(JSON.stringify(cards)) || ok; } catch (e) {} }
+  if (!ok) toast(t("cardSaveFail"));
+}
+if (Object.keys(cards).length) saveCards(); // cartes déjà enregistrées avant cette version : copiées tout de suite
 function saveCard(c) { c.updated = Date.now(); cards[c.id] = c; saveCards(); if (view === "cards") render(); }
 function removeCard(c) {
   if (DEFAULTS.includes(c.id)) saveCard({ id: c.id, brand: c.brand || c.id, name: c.name, number: "", hidden: true });
@@ -376,7 +387,7 @@ function editCard(existing) {
   const draft = existing ? { ...existing } : { brand: null, name: "", number: "", format: "AUTO", color: SWATCHES[0] };
   delete draft.placeholder;
   openSheet(sh => {
-    sh.append(h("h2", { textContent: existing && !existing.placeholder ? t("editCard") : (existing ? existing.name : t("newCard")) }), h("p", { className: "sub", textContent: t("cardHelp") }));
+    sh.append(h("h2", { textContent: existing && !existing.placeholder ? t("editCard") : (existing ? existing.name : t("newCard")) }), h("p", { className: "sub", textContent: existing && !existing.number ? t("cardFirstTime") : t("cardHelp") }));
     const preWrap = h("div", { className: "presets" });
     const nameIn = h("input", { id: "f-name", value: draft.name, placeholder: t("cardName"), autocomplete: "off" });
     const swWrap = h("div", { className: "colors" });
@@ -395,16 +406,18 @@ function editCard(existing) {
       s.onclick = () => { draft.color = col; swWrap.querySelectorAll(".sw").forEach(x => x.setAttribute("aria-pressed", String(x === s))); };
       swWrap.append(s);
     });
-    const numIn = h("input", { id: "f-number", className: "mono", value: draft.number, placeholder: "2970123456789", autocomplete: "off" });
+    const numIn = h("input", { id: "f-number", className: "mono", value: draft.number, placeholder: t("numberExample"), autocomplete: "off" });
     const fmtSel = h("select", { id: "f-format" });
     fmtSel.append(h("option", { value: "AUTO", textContent: t("auto") }));
     Object.keys(FORMAT_LABEL).forEach(k => fmtSel.append(h("option", { value: k, textContent: FORMAT_LABEL[k] })));
     fmtSel.value = draft.format || "AUTO";
     const msg = h("div", { className: "msg" });
-    const scan = h("button", { type: "button", className: "btn full" });
+    const scan = h("button", { type: "button", className: "btn full" + (draft.number ? "" : " primary") });
     scan.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 9v6M10 9v6M13 9v6M17 9v6"/></svg>';
     scan.append(" " + (NATIVE ? t("scanCamera") : t("scanPhoto")));
-    const applyScan = r => { numIn.value = r.text; draft.number = r.text; draft.format = r.format || "AUTO"; fmtSel.value = draft.format in FORMAT_LABEL ? draft.format : "AUTO"; msg.className = "msg ok"; msg.textContent = t("found", r.text); };
+    const applyScan = r => { numIn.value = r.text; draft.number = r.text; draft.format = r.format || "AUTO"; fmtSel.value = draft.format in FORMAT_LABEL ? draft.format : "AUTO"; msg.className = "msg ok"; msg.textContent = t("found", r.text);
+      // Code lu et nom connu : la carte est enregistrée et affichée sans attendre « Enregistrer »
+      if (nameIn.value.trim()) save(); else nameIn.focus(); };
     scan.onclick = () => {
       if (NATIVE) {
         window.onNativeScan = (text, fmt) => { if (text) applyScan({ text, format: fmt }); else { msg.className = "msg err"; msg.textContent = fmt || t("scanFail"); } };
@@ -415,7 +428,7 @@ function editCard(existing) {
     const err = h("div", { className: "msg err" });
     const saveBtn = h("button", { type: "button", className: "btn primary", textContent: t("save") });
     const cancel = h("button", { type: "button", className: "btn", textContent: t("cancel") }); cancel.onclick = closeSheet;
-    saveBtn.onclick = () => {
+    const save = () => {
       const name = (nameIn.value || "").trim(), number = (numIn.value || "").trim();
       if (!name) { err.textContent = t("needName"); nameIn.focus(); return; }
       if (!number) { err.textContent = t("needNumber"); numIn.focus(); return; }
@@ -425,6 +438,7 @@ function editCard(existing) {
       delete c.hidden; if (c.brand) delete c.color;
       saveCard(c); showCard(id);
     };
+    saveBtn.onclick = save;
     sh.append(h("div", { className: "f" }, h("span", { textContent: t("brand") }), preWrap), h("label", { className: "f", htmlFor: "f-name" }, t("name"), nameIn), colorBox,
       h("label", { className: "f", htmlFor: "f-number" }, t("cardNumber"), numIn), h("div", { className: "row" }, scan), msg,
       h("label", { className: "f", htmlFor: "f-format" }, t("codeType"), fmtSel), err, h("div", { className: "row" }, cancel, saveBtn));
