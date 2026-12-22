@@ -51,7 +51,7 @@ function restoreFrom(text) {
     sh.append(h("h2", { textContent: "📂 " + t("bk_restore") }), h("p", { className: "sub", textContent: t("bk_confirm", new Date(o.date).toLocaleString(settings.lang), n) }));
     const yes = h("button", { type: "button", className: "btn primary", textContent: t("bk_doIt") }), no = h("button", { type: "button", className: "btn", textContent: t("cancel") || "Annuler" });
     no.onclick = closeSheet;
-    yes.onclick = () => { try { localStorage.clear(); for (const [k, v] of Object.entries(o.data)) localStorage.setItem(k, v); } catch (e) { toast(t("bk_fail")); return; } toast("✅ " + t("bk_done")); setTimeout(() => location.reload(), 600); };
+    yes.onclick = () => { try { localStorage.clear(); for (const [k, v] of Object.entries(o.data)) localStorage.setItem(k, v); if (NATIVE && NATIVE.keepCards) NATIVE.keepCards(o.data["cartes-fidelite-v1"] || "{}"); } catch (e) { toast(t("bk_fail")); return; } toast("✅ " + t("bk_done")); setTimeout(() => location.reload(), 600); };
     sh.append(h("div", { className: "row" }, no, yes));
   });
 }
