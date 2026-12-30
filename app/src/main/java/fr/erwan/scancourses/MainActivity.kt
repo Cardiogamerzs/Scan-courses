@@ -40,6 +40,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import android.widget.FrameLayout
 import androidx.webkit.WebViewAssetLoader
+import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
@@ -461,6 +462,32 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun loadCards(): String = getSharedPreferences("cards", MODE_PRIVATE).getString("json", null) ?: ""
+
+        /** Photo d'une carte de fidélité (data:) : codes lus avec leur place dans l'image, et textes écrits dessus.
+         *  Réponse par window.onCardPhoto(id, {codes:[{text,format,x,y,w,h}], words}). */
+        @JavascriptInterface
+        fun readCard(id: String, data: String) {
+            thread {
+                val codes = JSONArray(); var words = ""
+                try {
+                    val b = android.util.Base64.decode(data.substringAfter(","), android.util.Base64.DEFAULT)
+                    val img = InputImage.fromBitmap(BitmapFactory.decodeByteArray(b, 0, b.size), 0)
+                    val scan = BarcodeScanning.getClient().process(img)
+                    val text = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).process(img)
+                    try {
+                        for (c in Tasks.await(scan, 5, java.util.concurrent.TimeUnit.SECONDS)) {
+                            val v = c.rawValue ?: continue
+                            val r = c.boundingBox ?: continue
+                            codes.put(JSONObject().put("text", v).put("format", formatName(c.format)).put("x", r.left).put("y", r.top).put("w", r.width()).put("h", r.height()))
+                        }
+                    } catch (e: Exception) { Log.d("SoveeJS", "readCard codes : " + e.message) }
+                    try { words = Tasks.await(text, 3, java.util.concurrent.TimeUnit.SECONDS).textBlocks.flatMap { it.lines }.joinToString("\n") { it.text } }
+                    catch (e: Exception) { Log.d("SoveeJS", "readCard textes : " + e.message) }
+                } catch (e: Throwable) { Log.d("SoveeJS", "readCard : " + e.message) }
+                val res = JSONObject().put("codes", codes).put("words", words)
+                js("window.onCardPhoto && window.onCardPhoto(" + JSONObject.quote(id) + "," + res + ")")
+            }
+        }
 
         /** Scanner caméra de Google (tous formats, aucune permission caméra à donner). */
         @JavascriptInterface

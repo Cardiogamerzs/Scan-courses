@@ -308,7 +308,8 @@ VIEWS.cards = root => {
     for (const c of items) grid.append(cardTile(c));
   };
   q.oninput = () => { cardQuery = q.value; fill(); };
-  wrap.append(h("header", {}, header(t("modCards"), { back: true, options: "cards", count: t("nCards", filled) }), search), grid);
+  const photo = photoButton(t("cardFromPhoto")); photo.style.marginBottom = "14px"; photo.onclick = () => cardFromPhoto(photo);
+  wrap.append(h("header", {}, header(t("modCards"), { back: true, options: "cards", count: t("nCards", filled) }), search), photo, grid);
   const hint = h("div", { className: "hint" }); hint.innerHTML = t("deleteHint"); wrap.append(hint);
   fill(); root.append(wrap);
   fab(t("addCard"), () => editCard(null));
@@ -330,6 +331,36 @@ function fab(label, onclick) {
   b.append(" " + label); b.onclick = onclick; $("#fabwrap").append(b);
 }
 
+/* Carte créée depuis une photo de la galerie : code lu, enseigne reconnue, carte enregistrée et affichée */
+function photoButton(label) {
+  const b = h("button", { type: "button", className: "btn full" });
+  b.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5-5 3.5 3.5L16 13l4.5 4.5"/></svg>';
+  b.append(h("span", { textContent: label })); return b;
+}
+function readCardPhoto(btn, done, fail) {
+  pickGallery(async file => {
+    const label = btn.querySelector("span"), old = label.textContent;
+    btn.disabled = true; label.textContent = t("cardReading");
+    let r = null;
+    try { await loadScript("lib/zxing.min.js"); r = await CardPhoto.read(file); } catch (e) { console.error(e); }
+    btn.disabled = false; label.textContent = old;
+    r ? done(r) : fail();
+  });
+}
+function cardFromPhoto(btn) {
+  readCardPhoto(btn, r => {
+    if (view !== "cards") return;
+    const same = Object.values(cards).find(c => !c.hidden && c.number === r.text);
+    if (same) { const c = { ...same, format: r.format }; if (r.drawing) c.drawing = r.drawing; saveCard(c); showCard(c.id); toast(t("cardKnown", c.name)); return; }
+    const brand = byId[CardPhoto.brandOf(r)];
+    if (!brand) { editCard(null, r); return; }
+    const id = !cards[brand.id] || cards[brand.id].hidden || !cards[brand.id].number ? brand.id : "c" + Date.now().toString(36);
+    const c = { id, brand: brand.id, name: brand.name, number: r.text, format: r.format, created: Date.now() };
+    if (r.drawing) c.drawing = r.drawing;
+    saveCard(c); showCard(id); toast(t("cardMade", brand.name));
+  }, () => toast(t("cardNoCode")));
+}
+
 /* Codes : rendu de tous les formats avec bwip-js */
 const BCID = { EAN13: "ean13", EAN8: "ean8", UPCA: "upca", UPCE: "upce", CODE128: "code128", CODE39: "code39", CODE93: "code93", ITF: "interleaved2of5", CODABAR: "rationalizedCodabar", QR: "qrcode", AZTEC: "azteccode", DATAMATRIX: "datamatrix", PDF417: "pdf417" };
 const FORMAT_LABEL = { EAN13: "EAN-13", EAN8: "EAN-8", UPCA: "UPC-A", UPCE: "UPC-E", CODE128: "Code 128", CODE39: "Code 39", CODE93: "Code 93", ITF: "ITF", CODABAR: "Codabar", QR: "QR code", AZTEC: "Aztec", DATAMATRIX: "Data Matrix", PDF417: "PDF417" };
@@ -340,8 +371,11 @@ function guessFormat(n) {
   if (/^\d{8}$/.test(n) && eanOk(n)) return "EAN8";
   return "CODE128";
 }
-function codeSVG(text, format) {
+function codeSVG(text, format, drawing) {
+  // Carte créée depuis une photo : le QR code est redessiné exactement comme sur la photo
+  if (format === "QR" && drawing && drawing.text === text) return { svg: CardPhoto.svg(drawing), fmt: "QR" };
   const fmt = (!format || format === "AUTO") ? guessFormat(text) : format;
+  if (fmt === "CODABAR" && !/^[A-D].*[A-D]$/i.test(text)) text = "A" + text + "A"; // début et fin que le lecteur a retirés
   const tries = [fmt, "CODE128"];
   for (const f of tries) {
     try {
@@ -359,7 +393,7 @@ function showCard(id) {
   openSheet(sh => {
     const band = h("div", { className: "brandband" }); styleVars(band, look(c));
     const box = h("div", { className: "codebox" });
-    const r = codeSVG(c.number, c.format);
+    const r = codeSVG(c.number, c.format, c.drawing);
     if (r) { const holder = h("div"); holder.innerHTML = r.svg; const svg = holder.firstElementChild; if (svg) { svg.removeAttribute("width"); svg.removeAttribute("height"); svg.style.width = TWO_D.includes(r.fmt) ? "min(78vw,300px)" : "100%"; } box.append(holder); }
     box.append(h("div", { className: "digits", textContent: spaced(c.number) }), r ? h("div", { className: "fmt", textContent: FORMAT_LABEL[r.fmt] || "" }) : null);
     sh.append(band, h("h2", { textContent: c.name }), h("p", { className: "sub", textContent: t("showCode") }), box,
@@ -383,9 +417,11 @@ function askDelete(c) {
     z.querySelector("button").click();
   });
 }
-function editCard(existing) {
+// photo : code déjà lu sur une image dont l'enseigne n'est pas reconnue, il ne reste qu'à la choisir
+function editCard(existing, photo) {
   const draft = existing ? { ...existing } : { brand: null, name: "", number: "", format: "AUTO", color: SWATCHES[0] };
   delete draft.placeholder;
+  if (photo) { draft.number = photo.text; draft.format = photo.format; draft.drawing = photo.drawing; }
   openSheet(sh => {
     sh.append(h("h2", { textContent: existing && !existing.placeholder ? t("editCard") : (existing ? existing.name : t("newCard")) }), h("p", { className: "sub", textContent: existing && !existing.number ? t("cardFirstTime") : t("cardHelp") }));
     const preWrap = h("div", { className: "presets" });
@@ -396,7 +432,7 @@ function editCard(existing) {
     [...BRANDS, { id: null, name: t("other"), c1: "var(--line)", ink: "var(--fg)" }].forEach(b => {
       const p = h("button", { type: "button", className: "pre", textContent: b.name });
       p.dataset.id = b.id || ""; p.style.setProperty("--c1", b.c1); p.style.setProperty("--ink", b.ink);
-      p.onclick = () => { draft.brand = b.id; if (b.id) { draft.name = b.name; nameIn.value = b.name; } else { nameIn.value = ""; draft.name = ""; nameIn.focus(); } syncBrand(); };
+      p.onclick = () => { draft.brand = b.id; if (b.id) { draft.name = b.name; nameIn.value = b.name; } else { nameIn.value = ""; draft.name = ""; nameIn.focus(); } syncBrand(); if (photo && b.id) save(); };
       preWrap.append(p);
     });
     nameIn.oninput = () => { draft.name = nameIn.value; };
@@ -415,7 +451,8 @@ function editCard(existing) {
     const scan = h("button", { type: "button", className: "btn full" + (draft.number ? "" : " primary") });
     scan.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 9v6M10 9v6M13 9v6M17 9v6"/></svg>';
     scan.append(" " + (NATIVE ? t("scanCamera") : t("scanPhoto")));
-    const applyScan = r => { numIn.value = r.text; draft.number = r.text; draft.format = r.format || "AUTO"; fmtSel.value = draft.format in FORMAT_LABEL ? draft.format : "AUTO"; msg.className = "msg ok"; msg.textContent = t("found", r.text);
+    const fromPhoto = photoButton(t("cardPickPhoto"));
+    const applyScan = r => { numIn.value = r.text; draft.number = r.text; draft.drawing = r.drawing; draft.format = r.format || "AUTO"; fmtSel.value = draft.format in FORMAT_LABEL ? draft.format : "AUTO"; msg.className = "msg ok"; msg.textContent = t("found", r.text);
       // Code lu et nom connu : la carte est enregistrée et affichée sans attendre « Enregistrer »
       if (nameIn.value.trim()) save(); else nameIn.focus(); };
     scan.onclick = () => {
@@ -425,6 +462,13 @@ function editCard(existing) {
       }
       pickPhoto(async file => { try { applyScan(await decodeImage(file)); } catch (e) { msg.className = "msg err"; msg.textContent = t("scanFail"); } });
     };
+    fromPhoto.onclick = () => { msg.className = "msg"; msg.textContent = ""; readCardPhoto(fromPhoto, r => {
+      if (!sh.isConnected) return;
+      const b = !nameIn.value.trim() && byId[CardPhoto.brandOf(r)];
+      if (b) { draft.brand = b.id; draft.name = nameIn.value = b.name; syncBrand(); }
+      applyScan(r);
+    }, () => { msg.className = "msg err"; msg.textContent = t("cardNoCode"); }); };
+    if (photo) { msg.className = "msg ok"; msg.textContent = t("cardWhichShop", photo.text); }
     const err = h("div", { className: "msg err" });
     const saveBtn = h("button", { type: "button", className: "btn primary", textContent: t("save") });
     const cancel = h("button", { type: "button", className: "btn", textContent: t("cancel") }); cancel.onclick = closeSheet;
@@ -436,11 +480,14 @@ function editCard(existing) {
       const fmt = fmtSel.value;
       const c = { ...draft, id, name, number: TWO_D.includes(fmt) ? number : number.replace(/\s+/g, ""), format: fmt, created: draft.created || Date.now() };
       delete c.hidden; if (c.brand) delete c.color;
+      // Le dessin de la photo ne vaut que pour ce numéro-là
+      if (c.drawing && fmt === "QR" && c.drawing.text.trim().replace(/[\r\n]/g, "") === number) c.number = c.drawing.text; else delete c.drawing;
       saveCard(c); showCard(id);
     };
     saveBtn.onclick = save;
+    if (photo) sh.append(msg);
     sh.append(h("div", { className: "f" }, h("span", { textContent: t("brand") }), preWrap), h("label", { className: "f", htmlFor: "f-name" }, t("name"), nameIn), colorBox,
-      h("label", { className: "f", htmlFor: "f-number" }, t("cardNumber"), numIn), h("div", { className: "row" }, scan), msg,
+      h("label", { className: "f", htmlFor: "f-number" }, t("cardNumber"), numIn), h("div", { className: "row" }, scan, fromPhoto), ...(photo ? [] : [msg]),
       h("label", { className: "f", htmlFor: "f-format" }, t("codeType"), fmtSel), err, h("div", { className: "row" }, cancel, saveBtn));
     if (existing) sh.append(deleteZone(existing.name, existing.placeholder ? t("removeFromList") : t("deleteCard"), () => removeCard(existing)));
     syncBrand();
