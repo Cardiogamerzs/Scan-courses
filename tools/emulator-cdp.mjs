@@ -32,6 +32,18 @@ const click = (sel, txt) => ev(`(()=>{const b=[...document.querySelectorAll(${JS
 
 await send("Runtime.enable"); await send("Page.enable");
 await step("démarrage", async () => { report.version = await ev("document.querySelector('.version')&&document.querySelector('.version').innerText"); report.loadMs = await ev("performance.timing.loadEventEnd-performance.timing.navigationStart"); await shot("accueil"); });
+// Carte de fidélité depuis une photo : QR et EAN fictifs dessinés dans la page, lus par le lecteur de Google puis redessinés
+await step("carte depuis une photo", async () => {
+  await ev("new Promise((ok,ko)=>{const s=document.createElement('script');s.src='lib/zxing.min.js';s.onload=()=>ok(1);s.onerror=ko;document.head.append(s)})");
+  report.cardPhoto = await ev(`(async()=>{const out={};for(const [bcid,text] of [["qrcode","L0000000000000"],["ean13","2970000000004"]]){
+    const c=document.createElement("canvas");bwipjs.toCanvas(c,{bcid,text,scale:8,paddingwidth:20,paddingheight:20,backgroundcolor:"FFFFFF",...(bcid==="ean13"?{height:20}:{})});
+    const g=c.getContext("2d");g.fillStyle="#000";g.font="40px sans-serif";g.fillText("Carrefour",20,60);
+    const nat=await new Promise(ok=>{const old=window.onCardPhoto;window.onCardPhoto=(i,r)=>{if(i!=="t")return old(i,r);window.onCardPhoto=old;ok(r)};Android.readCard("t",c.toDataURL("image/jpeg",.92));setTimeout(()=>ok("délai dépassé"),15000)});
+    const file=await new Promise(ok=>c.toBlob(ok,"image/png"));const r=await CardPhoto.read(file);
+    out[bcid]={natif:nat,lu:r&&{text:r.text,format:r.format,dessin:!!r.drawing},enseigne:r&&CardPhoto.brandOf(r)};}return out})()`);
+  console.log(JSON.stringify(report.cardPhoto));
+  await ev("SoveeTest.go('cards')", 800); await shot("cartes-photo");
+});
 await step("parcours fr", async () => { await ev(crawlSrc); report.crawl.fr = await ev(`window.__crawl("fr")`); adb("shell screencap -p /sdcard/c.png"); adb("pull /sdcard/c.png " + OUT + "/20-apres-parcours.png"); });
 await step("fiche Nutella", async () => { await ev(crawlSrc); await ev("SoveeTest.open('3017620422003')", 7000); report.product = await ev("document.getElementById('app').innerText.slice(0,600)"); await shot("fiche-nutella"); });
 await step("fiche Skyr", async () => { await ev("SoveeTest.open('3033492056603')", 6000); report.product2 = await ev("(document.querySelector('.medalert')||{}).innerText||'pas d alerte medicament'"); await shot("fiche-skyr"); });
@@ -67,18 +79,6 @@ await step("scan d'assiette (reconnaissance réelle)", async () => {
   }
   console.log(JSON.stringify(report.plate, null, 1));
   await ev("SoveeTest.go('plate')", 1200); await shot("plate-scan");
-});
-// Carte de fidélité depuis une photo : QR et EAN fictifs dessinés dans la page, lus par le lecteur de Google puis redessinés
-await step("carte depuis une photo", async () => {
-  await ev("new Promise((ok,ko)=>{const s=document.createElement('script');s.src='lib/zxing.min.js';s.onload=()=>ok(1);s.onerror=ko;document.head.append(s)})");
-  report.cardPhoto = await ev(`(async()=>{const out={};for(const [bcid,text] of [["qrcode","L0000000000000"],["ean13","2970000000004"]]){
-    const c=document.createElement("canvas");bwipjs.toCanvas(c,{bcid,text,scale:8,paddingwidth:20,paddingheight:20,backgroundcolor:"FFFFFF",height:bcid==="ean13"?20:undefined});
-    const g=c.getContext("2d");g.fillStyle="#000";g.font="40px sans-serif";g.fillText("Carrefour",20,60);
-    const nat=await new Promise(ok=>{const old=window.onCardPhoto;window.onCardPhoto=(i,r)=>{if(i!=="t")return old(i,r);window.onCardPhoto=old;ok(r)};Android.readCard("t",c.toDataURL("image/jpeg",.92));setTimeout(()=>ok("délai dépassé"),15000)});
-    const file=await new Promise(ok=>c.toBlob(ok,"image/png"));const r=await CardPhoto.read(file);
-    out[bcid]={natif:nat,lu:r&&{text:r.text,format:r.format,dessin:!!r.drawing},enseigne:r&&CardPhoto.brandOf(r)};}return out})()`);
-  console.log(JSON.stringify(report.cardPhoto));
-  await ev("SoveeTest.go('cards')", 800); await shot("cartes-photo");
 });
 for (const v of ["bathroom", "meds", "progress", "family", "recipes", "balance", "plate", "qr", "cards"]) await step("écran " + v, async () => { await ev(`SoveeTest.go('${v}')`, 1500); await shot(v); });
 await step("notification", async () => { await ev("Android.remind(4242, Date.now()+6000, '⏰ À consommer aujourd\\'hui', 'Test : notification de péremption Sovée')"); await sleep(12000); adb("shell screencap -p /sdcard/n.png"); adb("pull /sdcard/n.png " + OUT + "/80-notification.png"); });
